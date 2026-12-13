@@ -1179,6 +1179,20 @@ function initPointerGlow() {
   });
 }
 
+function renderPlaceholderAvatar() {
+  return `
+    <div class="ph-inner">
+      <div class="ph-avatar-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="24" r="12" stroke="currentColor" stroke-width="2.4"/>
+          <path d="M12 54c2.8-10 11.2-15 20-15s17.2 5 20 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="ph-txt">Placeholder Photo</span>
+    </div>
+  `;
+}
+
 function renderHome() {
   const orderedUpcoming = sortChronologically(
     state.assignments.filter((a) => a.status === "upcoming")
@@ -1189,37 +1203,6 @@ function renderHome() {
     state.dailyReminder ||
     state.pinnedNote ||
     (state.reminders && state.reminders[0] ? `${state.reminders[0].label}: ${state.reminders[0].text}` : "");
-
-  const navCards = [
-    {
-      num: 1,
-      tab: "assignments",
-      title: "Assignments",
-      desc: "View Nine Weeks pacing, due dates, requirements, and blank copies.",
-      cta: "Open assignments →",
-    },
-    {
-      num: 2,
-      tab: "news",
-      title: "Weekly News",
-      desc: "Read The ELAR Weekly gazette, Word of the Week, and class wins.",
-      cta: "Read Weekly News →",
-    },
-    {
-      num: 3,
-      tab: "calendar",
-      title: "Calendar",
-      desc: "Track class due dates alongside the NISD 2026–2027 holiday schedule.",
-      cta: "View calendar →",
-    },
-    {
-      num: 4,
-      tab: "parents",
-      title: "Parent Resources",
-      desc: "Quick policies, supply list, conference info, and helpful school links.",
-      cta: "Open resources →",
-    },
-  ];
 
   return `
     <section class="hero" aria-label="Classroom introduction">
@@ -1259,9 +1242,7 @@ function renderHome() {
               ${
                 state.homePhoto
                   ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
-                  : `<div class="ph-inner">
-                       <span class="ph-mark">MY</span>
-                     </div>`
+                  : renderPlaceholderAvatar()
               }
             </div>
           </div>
@@ -1314,45 +1295,6 @@ function renderHome() {
         <strong>${escapeHtml(dailyReminderText || "Bring your charged Chromebook & book daily.")}</strong>
       </div>
     </section>
-
-    <div class="page-shell" aria-label="Welcome and page directory">
-      <section class="notice">
-        <div style="display:flex;align-items:flex-start;gap:14px;">
-          <span class="i" aria-hidden="true">i</span>
-          <div>
-            <h2>Your window to our classroom</h2>
-            <p>
-              Use the quick guide below—or the top tabs anytime—to check due dates, review weekly dispatches, or reach ${escapeHtml(state.teacher)}.
-            </p>
-          </div>
-        </div>
-        ${
-          state.email
-            ? `<button type="button" class="btn-outline-sm" data-copy-email>
-                Email: ${escapeHtml(state.email)} (Copy)
-              </button>`
-            : ""
-        }
-      </section>
-
-      <div class="home-cards-grid">
-        ${navCards
-          .map(
-            (card) => `
-              <article class="nav-feature-card" data-n="${card.num}" data-tab="${card.tab}" role="button" tabindex="0">
-                <div>
-                  <div class="n" aria-hidden="true">01</div>
-                  <h3>${escapeHtml(card.title)}</h3>
-                  <p>${escapeHtml(card.desc)}</p>
-                </div>
-                <span class="card-link-btn">${card.cta}</span>
-                <span class="bar" aria-hidden="true"></span>
-              </article>
-            `
-          )
-          .join("")}
-      </div>
-    </div>
   `;
 }
 
@@ -1492,11 +1434,7 @@ function renderAbout() {
           ${
             p.photo
               ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(state.teacher)}" />`
-              : `<div class="ph-label">
-                   <div class="photo-placeholder-icon">MY</div>
-                   <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-                   <div class="photo-placeholder-sub">Room ${escapeHtml(state.room || "214")} • 8th Grade ELAR</div>
-                 </div>`
+              : `<div class="ph-label">${renderPlaceholderAvatar()}</div>`
           }
         </div>
 
