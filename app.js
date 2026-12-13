@@ -338,14 +338,16 @@ function loadState() {
 function saveState(data, skipCloudSync = false) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   if (!skipCloudSync && isCloudEnabled() && teacherSession && teacherSession.mode === "firebase") {
-    syncStateToCloud(data).catch((err) => {
+    return syncStateToCloud(data).catch((err) => {
       console.error("Cloud sync failed:", err);
     });
   }
+  return Promise.resolve();
 }
 
 async function syncCollection(colName, items, idFn) {
   const colRef = fbDb.collection(colName);
+  const existingSnap = await colRef.get();
   const currentIds = new Set();
   const batch = fbDb.batch();
 
@@ -355,9 +357,9 @@ async function syncCollection(colName, items, idFn) {
     batch.set(colRef.doc(docId), { ...item, id: docId, sortIndex: index });
   });
 
-  cloudSyncedIds[colName].forEach((prevId) => {
-    if (!currentIds.has(prevId)) {
-      batch.delete(colRef.doc(prevId));
+  existingSnap.docs.forEach((docSnap) => {
+    if (!currentIds.has(docSnap.id)) {
+      batch.delete(docSnap.ref);
     }
   });
 
@@ -712,35 +714,43 @@ function renderHome() {
 
           <div class="status-tile" data-tab="news" role="button" tabindex="0">
             <div class="status-label">Now Reading</div>
-            <div class="status-main">${escapeHtml(state.nowReading)}</div>
-            <div class="status-sub">${escapeHtml(state.nowReadingDetail)}</div>
+            <div class="status-main">${escapeHtml(state.nowReading || "No book posted yet")}</div>
+            <div class="status-sub">${escapeHtml(state.nowReadingDetail || "")}</div>
           </div>
         </div>
 
         <div class="status-tile agenda-tile" data-tab="calendar" role="button" tabindex="0">
           <div>
-            <div class="status-label">In Room 214 Today</div>
+            <div class="status-label">In ${escapeHtml(state.room || "Class")} Today</div>
             <div class="status-main">Read • Discuss • Write</div>
             <div class="status-sub">
-              15-min independent reading + text-evidence practice on ${escapeHtml(state.nowReading)}.
+              ${
+                state.nowReading
+                  ? `15-min independent reading + text-evidence practice on ${escapeHtml(state.nowReading)}.`
+                  : "15-min independent reading + text-evidence practice."
+              }
             </div>
           </div>
           <div class="status-sub" style="margin-top: 12px; color: var(--gold-soft); font-weight: 600;">
-            Tutoring: ${escapeHtml(state.tutoring)} →
+            ${state.tutoring ? `Tutoring: ${escapeHtml(state.tutoring)} →` : "View calendar →"}
           </div>
         </div>
       </div>
     </section>
 
-    <section class="pinned-banner">
-      <div class="pinned-left">
-        <div class="pinned-icon" aria-hidden="true">📌</div>
-        <div>
-          <div class="pinned-kicker">Pinned Classroom Note</div>
-          <div class="pinned-text">${escapeHtml(state.pinnedNote)}</div>
-        </div>
-      </div>
-    </section>
+    ${
+      state.pinnedNote
+        ? `<section class="pinned-banner">
+            <div class="pinned-left">
+              <div class="pinned-icon" aria-hidden="true">📌</div>
+              <div>
+                <div class="pinned-kicker">Pinned Classroom Note</div>
+                <div class="pinned-text">${escapeHtml(state.pinnedNote)}</div>
+              </div>
+            </div>
+          </section>`
+        : ""
+    }
 
     <section>
       <div class="section-header-row">
@@ -753,7 +763,7 @@ function renderHome() {
           <div>
             <span class="tidbit-tag">This Week's Focus</span>
             <h3 class="tidbit-title">What We're Learning</h3>
-            <p class="tidbit-body">${escapeHtml(state.weeklyFocus)}</p>
+            <p class="tidbit-body">${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</p>
             <div class="word-pill">
               <strong>Word of the Week:</strong> ${escapeHtml(state.wordOfWeek.word)} — ${escapeHtml(state.wordOfWeek.definition)}
             </div>
@@ -890,7 +900,7 @@ function renderAssignments() {
     <section class="quarter-overview-card">
       <span class="tidbit-tag">${escapeHtml(activeQuarter)} Overview</span>
       <h2 class="quarter-overview-title">${escapeHtml(overview.title)}</h2>
-      <p class="quarter-overview-desc">${escapeHtml(overview.summary)}</p>
+      <p class="quarter-overview-desc">${escapeHtml(overview.summary || "No overview posted for this Nine Weeks yet.")}</p>
     </section>
 
     ${
@@ -960,13 +970,20 @@ function renderAssignments() {
   `;
 }
 
+function renderBulletOrEmpty(items) {
+  if (!items || !items.length) {
+    return `<p class="tidbit-body">Nothing posted yet.</p>`;
+  }
+  return `<ul class="bullet-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+}
+
 function renderAbout() {
   const p = state.teacherProfile || DEFAULT_DATA.teacherProfile;
 
   return `
     <div class="page-header">
       <h1 class="page-title">Meet Your Teacher</h1>
-      <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)} (${escapeHtml(state.room)})</p>
+      <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)}${state.room ? ` (${escapeHtml(state.room)})` : ""}</p>
     </div>
 
     <section class="teacher-profile-hero">
@@ -983,7 +1000,7 @@ function renderAbout() {
       <div>
         <div class="status-label">About Me</div>
         <h2 class="teacher-about-title">Hi, I'm ${escapeHtml(state.teacher)}</h2>
-        <p class="teacher-about-body">${escapeHtml(p.aboutMe)}</p>
+        <p class="teacher-about-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
       </div>
     </section>
 
@@ -991,61 +1008,57 @@ function renderAbout() {
       <article class="card-panel">
         <span class="tidbit-tag">Education</span>
         <h2 class="tidbit-title">Background &amp; Credentials</h2>
-        <ul class="bullet-list">
-          ${p.education.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(p.education)}
       </article>
 
       <article class="card-panel">
         <span class="tidbit-tag">Teaching Methods</span>
         <h2 class="tidbit-title">How We Learn</h2>
-        <ul class="bullet-list">
-          ${p.teachingMethods.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(p.teachingMethods)}
       </article>
 
       <article class="card-panel">
         <span class="tidbit-tag">What to Expect</span>
         <h2 class="tidbit-title">Inside Our Classroom</h2>
-        <ul class="bullet-list">
-          ${p.whatToExpect.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(p.whatToExpect)}
       </article>
 
       <article class="card-panel">
         <span class="tidbit-tag">Fun Facts</span>
         <h2 class="tidbit-title">Beyond the Gradebook</h2>
-        <ul class="bullet-list">
-          ${p.funFacts.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(p.funFacts)}
       </article>
 
       <article class="card-panel teacher-contact-card">
         <span class="tidbit-tag">How to Contact Me</span>
         <h2 class="tidbit-title">Let's Stay Connected</h2>
-        <p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(p.contactNote)}</p>
+        ${
+          p.contactNote
+            ? `<p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(p.contactNote)}</p>`
+            : ""
+        }
         <div class="contact-split-grid">
           <ul class="mini-list">
             <li class="mini-list-item">
               <div>
                 <div class="mini-item-name">Email</div>
-                <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+                <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
               </div>
-              <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+              ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
             </li>
             <li class="mini-list-item">
               <span class="mini-item-name">Classroom</span>
-              <span class="mini-item-meta">${escapeHtml(state.room)}</span>
+              <span class="mini-item-meta">${escapeHtml(state.room || "To be confirmed")}</span>
             </li>
           </ul>
           <ul class="mini-list">
             <li class="mini-list-item">
               <span class="mini-item-name">Tutoring</span>
-              <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+              <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
             </li>
             <li class="mini-list-item">
               <span class="mini-item-name">Conference Period</span>
-              <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+              <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
             </li>
           </ul>
         </div>
@@ -1349,22 +1362,26 @@ function renderParents() {
       <article class="card-panel">
         <span class="tidbit-tag">Contact Me</span>
         <h2 class="tidbit-title">Stay in Touch with ${escapeHtml(state.teacher)}</h2>
-        <p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(pr.contactIntro)}</p>
+        ${
+          pr.contactIntro
+            ? `<p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(pr.contactIntro)}</p>`
+            : ""
+        }
         <ul class="mini-list">
           <li class="mini-list-item">
             <div>
               <div class="mini-item-name">School Email</div>
-              <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+              <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
             </div>
-            <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+            ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
           </li>
           <li class="mini-list-item">
             <span class="mini-item-name">Conference Period</span>
-            <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+            <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
           </li>
           <li class="mini-list-item">
             <span class="mini-item-name">Tutoring Hours</span>
-            <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+            <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
           </li>
         </ul>
       </article>
@@ -1372,9 +1389,7 @@ function renderParents() {
       <article class="card-panel">
         <span class="tidbit-tag">What Students Need</span>
         <h2 class="tidbit-title">Everyday Basics &amp; Routines</h2>
-        <ul class="bullet-list">
-          ${pr.whatStudentsNeed.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(pr.whatStudentsNeed)}
       </article>
     </div>
 
@@ -1382,17 +1397,13 @@ function renderParents() {
       <article class="card-panel">
         <span class="tidbit-tag">Supporting Learning at Home</span>
         <h2 class="tidbit-title">Simple Ways Families Can Help</h2>
-        <ul class="bullet-list">
-          ${pr.supportAtHome.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(pr.supportAtHome)}
       </article>
 
       <article class="card-panel">
         <span class="tidbit-tag">If Your Student Needs Help</span>
         <h2 class="tidbit-title">Steps When Stuck or Behind</h2>
-        <ul class="bullet-list">
-          ${pr.ifStudentNeedsHelp.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-        </ul>
+        ${renderBulletOrEmpty(pr.ifStudentNeedsHelp)}
       </article>
 
       <article class="card-panel parents-links-card">
@@ -1551,10 +1562,10 @@ function renderMain() {
   });
 
   root.querySelectorAll("[data-delete-news]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const targetId = btn.dataset.deleteNews;
       state.news = state.news.filter((n, idx) => (n.id || String(idx)) !== targetId);
-      saveState(state);
+      await saveState(state);
       renderMain();
     });
   });
@@ -2296,13 +2307,12 @@ function bindManagePageEvents(root) {
     });
   });
 
-  const parseTextareaLines = (id, fallback) => {
-    const lines = document
+  const parseTextareaLines = (id) => {
+    return document
       .getElementById(id)
       .value.split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    return lines.length ? lines : fallback;
   };
 
   // 1. Home Page Manage
@@ -2327,7 +2337,7 @@ function bindManagePageEvents(root) {
 
   const resetBtn = document.getElementById("reset-demo-btn");
   if (resetBtn) {
-    resetBtn.addEventListener("click", () => {
+    resetBtn.addEventListener("click", async () => {
       localStorage.removeItem(STORAGE_KEY);
       state = structuredClone(DEFAULT_DATA);
       activeQuarter = state.currentQuarter;
@@ -2336,6 +2346,7 @@ function bindManagePageEvents(root) {
       pendingNewsPhotoData = "";
       pendingBlankCopyData = "";
       pendingBlankCopyName = "";
+      await saveState(state);
       manageSavedNotice = {
         message: "Demo data reset to defaults.",
         targetTab: "home",
@@ -2347,18 +2358,17 @@ function bindManagePageEvents(root) {
 
   const formHome = document.getElementById("manage-form-home");
   if (formHome) {
-    formHome.addEventListener("submit", (e) => {
+    formHome.addEventListener("submit", async (e) => {
       e.preventDefault();
-      state.nowReading = document.getElementById("input-now-reading").value.trim() || state.nowReading;
-      state.nowReadingDetail =
-        document.getElementById("input-reading-note").value.trim() || state.nowReadingDetail;
-      state.pinnedNote = document.getElementById("input-pinned").value.trim() || state.pinnedNote;
-      state.weeklyFocus = document.getElementById("input-focus").value.trim() || state.weeklyFocus;
+      state.nowReading = document.getElementById("input-now-reading").value.trim();
+      state.nowReadingDetail = document.getElementById("input-reading-note").value.trim();
+      state.pinnedNote = document.getElementById("input-pinned").value.trim();
+      state.weeklyFocus = document.getElementById("input-focus").value.trim();
       if (pendingHomePhotoData !== null) {
         state.homePhoto = pendingHomePhotoData;
         pendingHomePhotoData = null;
       }
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: "Home page settings saved.",
         targetTab: "home",
@@ -2390,22 +2400,21 @@ function bindManagePageEvents(root) {
 
   const formTeacher = document.getElementById("manage-form-teacher");
   if (formTeacher) {
-    formTeacher.addEventListener("submit", (e) => {
+    formTeacher.addEventListener("submit", async (e) => {
       e.preventDefault();
       const prev = state.teacherProfile || structuredClone(DEFAULT_DATA.teacherProfile);
       state.teacherProfile = {
         ...prev,
         photo: pendingTeacherPhotoData !== null ? pendingTeacherPhotoData : prev.photo,
-        aboutMe: document.getElementById("input-teacher-about").value.trim() || prev.aboutMe,
-        education: parseTextareaLines("input-teacher-education", prev.education),
-        teachingMethods: parseTextareaLines("input-teacher-methods", prev.teachingMethods),
-        whatToExpect: parseTextareaLines("input-teacher-expect", prev.whatToExpect),
-        funFacts: parseTextareaLines("input-teacher-facts", prev.funFacts),
-        contactNote:
-          document.getElementById("input-teacher-contact-note").value.trim() || prev.contactNote,
+        aboutMe: document.getElementById("input-teacher-about").value.trim(),
+        education: parseTextareaLines("input-teacher-education"),
+        teachingMethods: parseTextareaLines("input-teacher-methods"),
+        whatToExpect: parseTextareaLines("input-teacher-expect"),
+        funFacts: parseTextareaLines("input-teacher-facts"),
+        contactNote: document.getElementById("input-teacher-contact-note").value.trim(),
       };
       pendingTeacherPhotoData = null;
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: "Meet Your Teacher page saved.",
         targetTab: "about",
@@ -2428,22 +2437,20 @@ function bindManagePageEvents(root) {
 
   const formQuarter = document.getElementById("manage-form-quarter");
   if (formQuarter) {
-    formQuarter.addEventListener("submit", (e) => {
+    formQuarter.addEventListener("submit", async (e) => {
       e.preventDefault();
       const chosenQuarter = document.getElementById("input-current-quarter").value;
       const summaryText = document.getElementById("input-quarter-summary").value.trim();
       state.currentQuarter = chosenQuarter;
       activeQuarter = chosenQuarter;
-      if (summaryText) {
-        if (!state.quarterOverviews) {
-          state.quarterOverviews = structuredClone(DEFAULT_DATA.quarterOverviews);
-        }
-        state.quarterOverviews[chosenQuarter] = {
-          ...(state.quarterOverviews[chosenQuarter] || DEFAULT_DATA.quarterOverviews[chosenQuarter]),
-          summary: summaryText,
-        };
+      if (!state.quarterOverviews) {
+        state.quarterOverviews = structuredClone(DEFAULT_DATA.quarterOverviews);
       }
-      saveState(state);
+      state.quarterOverviews[chosenQuarter] = {
+        ...(state.quarterOverviews[chosenQuarter] || DEFAULT_DATA.quarterOverviews[chosenQuarter]),
+        summary: summaryText,
+      };
+      await saveState(state);
       manageSavedNotice = {
         message: `${chosenQuarter} focus saved.`,
         targetTab: "assignments",
@@ -2477,7 +2484,7 @@ function bindManagePageEvents(root) {
 
   const formAssignment = document.getElementById("manage-form-assignment");
   if (formAssignment) {
-    formAssignment.addEventListener("submit", (e) => {
+    formAssignment.addEventListener("submit", async (e) => {
       e.preventDefault();
       const newTitle = document.getElementById("input-new-assignment").value.trim();
       const newQuarter = document.getElementById("input-new-quarter").value;
@@ -2506,7 +2513,7 @@ function bindManagePageEvents(root) {
       activeQuarter = newQuarter || activeQuarter;
       pendingBlankCopyData = "";
       pendingBlankCopyName = "";
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: `Posted "${newTitle}" to ${activeQuarter}.`,
         targetTab: "assignments",
@@ -2553,7 +2560,7 @@ function bindManagePageEvents(root) {
 
   const formNews = document.getElementById("manage-form-news");
   if (formNews) {
-    formNews.addEventListener("submit", (e) => {
+    formNews.addEventListener("submit", async (e) => {
       e.preventDefault();
       const title = document.getElementById("input-news-title").value.trim();
       const publishDate = document.getElementById("input-news-date").value;
@@ -2572,7 +2579,7 @@ function bindManagePageEvents(root) {
       });
 
       pendingNewsPhotoData = "";
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: `Published "${title}" to Weekly News.`,
         targetTab: "news",
@@ -2585,7 +2592,7 @@ function bindManagePageEvents(root) {
   // 5. Calendar Manage
   const formEvent = document.getElementById("manage-form-event");
   if (formEvent) {
-    formEvent.addEventListener("submit", (e) => {
+    formEvent.addEventListener("submit", async (e) => {
       e.preventDefault();
       const title = document.getElementById("input-event-title").value.trim();
       const date = document.getElementById("input-event-date").value;
@@ -2605,7 +2612,7 @@ function bindManagePageEvents(root) {
         note,
       });
       selectedCalendarDate = date;
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: `Added "${title}" to Calendar.`,
         targetTab: "calendar",
@@ -2618,24 +2625,20 @@ function bindManagePageEvents(root) {
   // 6. Parent Resources Manage
   const formParents = document.getElementById("manage-form-parents");
   if (formParents) {
-    formParents.addEventListener("submit", (e) => {
+    formParents.addEventListener("submit", async (e) => {
       e.preventDefault();
-      state.email = document.getElementById("input-parent-email").value.trim() || state.email;
-      state.conference =
-        document.getElementById("input-parent-conference").value.trim() || state.conference;
-      state.room = document.getElementById("input-parent-room").value.trim() || state.room;
-      state.tutoring =
-        document.getElementById("input-parent-tutoring").value.trim() || state.tutoring;
+      state.email = document.getElementById("input-parent-email").value.trim();
+      state.conference = document.getElementById("input-parent-conference").value.trim();
+      state.room = document.getElementById("input-parent-room").value.trim();
+      state.tutoring = document.getElementById("input-parent-tutoring").value.trim();
 
       const currentPr = state.parentResources || structuredClone(DEFAULT_DATA.parentResources);
       state.parentResources = {
         ...currentPr,
-        contactIntro:
-          document.getElementById("input-parent-contact-intro").value.trim() ||
-          currentPr.contactIntro,
-        whatStudentsNeed: parseTextareaLines("input-parent-need", currentPr.whatStudentsNeed),
-        supportAtHome: parseTextareaLines("input-parent-home", currentPr.supportAtHome),
-        ifStudentNeedsHelp: parseTextareaLines("input-parent-help", currentPr.ifStudentNeedsHelp),
+        contactIntro: document.getElementById("input-parent-contact-intro").value.trim(),
+        whatStudentsNeed: parseTextareaLines("input-parent-need"),
+        supportAtHome: parseTextareaLines("input-parent-home"),
+        ifStudentNeedsHelp: parseTextareaLines("input-parent-help"),
         helpfulLinks: [
           {
             label: "District Calendar",
@@ -2665,7 +2668,7 @@ function bindManagePageEvents(root) {
         ],
       };
 
-      saveState(state);
+      await saveState(state);
       manageSavedNotice = {
         message: "Parent Resources saved.",
         targetTab: "parents",
@@ -2678,7 +2681,7 @@ function bindManagePageEvents(root) {
   // 7. Access & Audit Manage
   const addEmailForm = document.getElementById("manage-form-add-email");
   if (addEmailForm) {
-    addEmailForm.addEventListener("submit", (e) => {
+    addEmailForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = document.getElementById("input-authorized-email");
       const newEmail = input.value.trim().toLowerCase();
@@ -2686,7 +2689,7 @@ function bindManagePageEvents(root) {
       const list = getAuthorizedEmails();
       if (!list.includes(newEmail)) {
         state.authorizedEmails = [...list, newEmail];
-        saveState(state);
+        await saveState(state);
         manageSavedNotice = {
           message: `Added ${newEmail} to authorized admins.`,
           targetTab: "home",
@@ -2698,12 +2701,12 @@ function bindManagePageEvents(root) {
   }
 
   root.querySelectorAll("[data-remove-email]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const target = btn.dataset.removeEmail.toLowerCase();
       const remaining = getAuthorizedEmails().filter((e) => e !== target);
       if (!remaining.length) return;
       state.authorizedEmails = remaining;
-      saveState(state);
+      await saveState(state);
       renderMain();
     });
   });
@@ -2728,19 +2731,19 @@ function bindManagePageEvents(root) {
   }
 
   root.querySelectorAll("[data-delete-assignment]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const targetId = btn.dataset.deleteAssignment;
       state.assignments = state.assignments.filter((a) => a.id !== targetId);
-      saveState(state);
+      await saveState(state);
       renderMain();
     });
   });
 
   root.querySelectorAll("[data-delete-event]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const targetId = btn.dataset.deleteEvent;
       state.events = state.events.filter((ev, idx) => (ev.id || String(idx)) !== targetId);
-      saveState(state);
+      await saveState(state);
       renderMain();
     });
   });
