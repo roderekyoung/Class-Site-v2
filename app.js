@@ -984,12 +984,7 @@ function updateLiveCountdownEl() {
   const hours = Math.floor((diff % 86400000) / 3600000);
   const mins = Math.floor((diff % 3600000) / 60000);
   const secs = Math.floor((diff % 60000) / 1000);
-  el.innerHTML = `
-    <span class="countdown-unit"><span class="countdown-num">${days}</span><span class="countdown-lbl">D</span></span>
-    <span class="countdown-unit"><span class="countdown-num">${String(hours).padStart(2, "0")}</span><span class="countdown-lbl">H</span></span>
-    <span class="countdown-unit"><span class="countdown-num">${String(mins).padStart(2, "0")}</span><span class="countdown-lbl">M</span></span>
-    <span class="countdown-unit"><span class="countdown-num">${String(secs).padStart(2, "0")}</span><span class="countdown-lbl">S</span></span>
-  `;
+  el.innerHTML = `${days}d ${String(hours).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
 }
 
 function startLiveCountdown() {
@@ -1231,14 +1226,13 @@ function renderHome() {
       <svg class="silk" id="home-silk" viewBox="0 0 1440 760" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="hero-in">
         <div class="hero-copy">
-          <div class="hero-kicker eyebrow rise">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
+          <div class="eyebrow rise">
             <span>${escapeHtml(state.school)} • ${escapeHtml(state.room)}</span>
           </div>
           <h1 id="hero-title" aria-label="8th Grade English Language Arts &amp; Reading">
             8th Grade English Language Arts &amp; <span class="hl">Reading</span>
           </h1>
-          <p class="hero-meta lede rise">
+          <p class="lede rise">
             Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with ${escapeHtml(state.teacher)}.
           </p>
           <div class="btns rise">
@@ -1252,13 +1246,6 @@ function renderHome() {
         </div>
 
         <div class="hero-visual">
-          <div class="handwritten-arrow-note rise" aria-hidden="true">
-            <span>Hi, I'm your teacher!</span>
-            <svg viewBox="0 0 42 26" fill="none">
-              <path d="M3 6C14 3 25 8 32 20M32 20L24 18M32 20L35 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-
           <div class="ringwrap">
             <svg class="ring" viewBox="0 0 420 420" aria-hidden="true">
               <circle cx="210" cy="210" r="188" fill="none" stroke="rgba(197,179,88,0.16)" stroke-width="1"/>
@@ -1272,36 +1259,29 @@ function renderHome() {
               ${
                 state.homePhoto
                   ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
-                  : `<div class="photo-placeholder-inner">
-                       <div class="photo-placeholder-icon">MY</div>
-                       <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-                       <div class="photo-placeholder-sub">8th Grade ELAR</div>
+                  : `<div class="ph-inner">
+                       <span class="ph-mark">MY</span>
                      </div>`
               }
             </div>
-            <div class="portrait-caption">${escapeHtml(state.teacher)} • 8th Grade ELAR</div>
           </div>
 
-          <div class="hero-cards-stack">
-            <div class="hcard h-next" data-tab="assignments" role="button" tabindex="0">
-              <div class="hcard-kicker">Next Up</div>
-              <div class="hcard-title">
-                ${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}
-              </div>
-              <div class="hcard-sub">
-                ${
-                  nextAssignment
-                    ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for details`
-                    : "No upcoming assignments posted"
-                }
-              </div>
-            </div>
+          <div class="hcard h-next" data-tab="assignments" role="button" tabindex="0">
+            <div class="hero-kicker"><span class="dot" aria-hidden="true"></span>Next Up</div>
+            <b>${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}</b>
+            <span class="hero-meta">
+              ${
+                nextAssignment
+                  ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for details`
+                  : "No upcoming assignments posted"
+              }
+            </span>
+          </div>
 
-            <div class="hcard h-read" data-tab="news" role="button" tabindex="0">
-              <div class="hcard-kicker">Now Reading</div>
-              <div class="hcard-title">${escapeHtml(state.nowReading || "No book posted yet")}</div>
-              <div class="hcard-sub">${escapeHtml(state.nowReadingDetail || "Class novel study")}</div>
-            </div>
+          <div class="hcard h-read" data-tab="news" role="button" tabindex="0">
+            <div class="hero-kicker"><span class="dot d2" aria-hidden="true"></span>Now Reading</div>
+            <b>${escapeHtml(state.nowReading || "No book posted yet")}</b>
+            <span class="hero-meta">${escapeHtml(state.nowReadingDetail || "Class novel study")}</span>
           </div>
         </div>
       </div>
@@ -1313,27 +1293,25 @@ function renderHome() {
         <span>Today in ELA</span>
       </div>
 
-      <div class="strip-cell">
-        <span class="strip-kicker">1 • This Week's Focus</span>
-        <p class="strip-body">${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</p>
+      <div class="tcell">
+        <div class="tk">1 • This Week's Focus</div>
+        <strong>${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</strong>
       </div>
 
-      <div class="strip-cell">
-        <span class="strip-kicker">2 • Next Due Assignment</span>
-        <p class="strip-body">
-          ${nextAssignment ? escapeHtml(nextAssignment.title) : "All caught up!"}
-        </p>
+      <div class="tcell">
+        <div class="tk">2 • Next Due Assignment</div>
+        <strong>${nextAssignment ? escapeHtml(nextAssignment.title) : "All caught up!"}</strong>
         <div
-          class="countdown-readout"
+          class="count"
           id="ela-countdown"
           data-due-ms="${nextDueMs ? String(nextDueMs) : ""}"
           aria-live="off"
         ></div>
       </div>
 
-      <div class="strip-cell">
-        <span class="strip-kicker">3 • Daily Reminder</span>
-        <p class="strip-body">${escapeHtml(dailyReminderText || "Bring your charged Chromebook & book daily.")}</p>
+      <div class="tcell">
+        <div class="tk">3 • Daily Reminder</div>
+        <strong>${escapeHtml(dailyReminderText || "Bring your charged Chromebook & book daily.")}</strong>
       </div>
     </section>
 
