@@ -70,12 +70,38 @@ html {
 
 body {
   margin: 0;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg);
   color: var(--ink);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.skip-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 200;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 10px 18px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: var(--shadow-md);
+  transition: top 0.16s ease;
+}
+
+.skip-link:focus {
+  top: 14px;
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 button,
@@ -1879,11 +1905,16 @@ html[data-theme="dark"] .badge-status.completed {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(10, 10, 9, 0.65);
+  background: rgba(10, 10, 9, 0.68);
+  backdrop-filter: blur(4px);
   display: none;
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+.modal-backdrop[hidden] {
+  display: none !important;
 }
 
 .modal-backdrop.is-open {
@@ -2050,5 +2081,772 @@ html[data-theme="dark"] .badge-status.completed {
 
   .field-row-2 {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ================================================================
+   Editorial Redesign Styles (Sections 4.1 - 6 + Accessibility)
+   ================================================================ */
+
+.font-serif,
+.hero-title,
+.page-title,
+.section-heading,
+.welcome-callout-title,
+.gazette-masthead-title,
+.teacher-about-title,
+.quarter-overview-title {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+}
+
+.handwritten-text {
+  font-family: "Caveat", cursive;
+}
+
+/* 4.1 Asymmetric Split Hero + Handwritten Accents + Today in ELA Strip */
+.hero-editorial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(28px, 3.2vw, 56px);
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.hero-editorial-copy .hero-title {
+  font-size: clamp(2.35rem, 3.4vw, 3.35rem);
+  line-height: 1.08;
+  font-weight: 700;
+}
+
+.hero-editorial-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.hero-portrait-wrap {
+  position: relative;
+}
+
+.handwritten-arrow-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Caveat", cursive;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 6px;
+  transform: rotate(-3deg);
+}
+
+.handwritten-arrow-svg {
+  width: 34px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.polaroid-frame {
+  background: #FFFFFF;
+  color: #141413;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 12px 16px;
+  box-shadow: var(--shadow-md);
+  transform: rotate(-1.5deg);
+  transition: transform 0.2s ease;
+}
+
+html[data-theme="dark"] .polaroid-frame {
+  background: #242320;
+  color: #F5F2E9;
+  border-color: #38352E;
+}
+
+.polaroid-frame.is-straight {
+  transform: rotate(-1deg);
+}
+
+.polaroid-photo-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.4;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--board-bg);
+  color: var(--board-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 14px;
+}
+
+.polaroid-photo-slot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.polaroid-caption {
+  margin-top: 10px;
+  text-align: center;
+  font-family: "Caveat", cursive;
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.hero-compact-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.compact-status-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  text-align: left;
+}
+
+.compact-status-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: var(--shadow-md);
+}
+
+.compact-status-card.is-dark-accent {
+  background: var(--board-bg);
+  color: var(--board-text);
+  border-color: var(--board-border);
+}
+
+.compact-status-card.is-dark-accent .status-sub {
+  color: var(--board-muted);
+}
+
+.compact-status-title {
+  margin: 4px 0 4px;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* Horizontal Glassmorphic Today in ELA Strip */
+.today-ela-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  padding: 18px 22px;
+  margin-bottom: 28px;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(194, 155, 56, 0.35);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-md);
+}
+
+html[data-theme="dark"] .today-ela-strip {
+  background: rgba(27, 26, 24, 0.78);
+  border-color: rgba(212, 174, 78, 0.32);
+}
+
+.strip-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+}
+
+.strip-cell:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.strip-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tag-text);
+  margin-bottom: 4px;
+}
+
+.strip-body {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.countdown-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.countdown-unit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  background: var(--gold-tint);
+  border: 1px solid rgba(194, 155, 56, 0.34);
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown-num {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.countdown-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* Warm Parent Welcome Callout + 01-04 Numbered Nav Cards */
+.welcome-callout-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--gold);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.welcome-callout-title {
+  margin: 4px 0 6px;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  font-weight: 700;
+}
+
+.welcome-callout-body {
+  margin: 0;
+  color: var(--muted);
+  max-width: 66ch;
+}
+
+.numbered-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.numbered-nav-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.numbered-nav-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: var(--shadow-md);
+}
+
+.numbered-index {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--gold);
+  line-height: 1;
+}
+
+/* 4.2 Meet Your Teacher 2-Column Editorial Grid */
+.meet-top-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.meet-intro-card {
+  background: var(--board-bg);
+  color: var(--board-text);
+  border: 1px solid var(--board-border);
+  border-radius: var(--radius-lg);
+  padding: 28px 30px;
+  box-shadow: var(--shadow-md);
+}
+
+.meet-intro-card .teacher-about-body {
+  color: var(--board-muted);
+}
+
+.meet-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.section-num-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold-tint);
+  color: var(--tag-text);
+  margin-bottom: 10px;
+}
+
+/* 4.3 Assignments Pill Switcher + Expanding Accordion Cards + Modal */
+.assignments-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assignment-acc-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--gold);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.assignment-acc-card.type-homework { border-left-color: #DFC373; }
+.assignment-acc-card.type-quiz { border-left-color: #85681C; }
+.assignment-acc-card.type-test { border-left-color: #B45309; }
+.assignment-acc-card.type-project { border-left-color: #141413; }
+html[data-theme="dark"] .assignment-acc-card.type-project { border-left-color: #F5F2E9; }
+
+.assignment-acc-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assignment-acc-trigger:hover {
+  background: var(--surface-subtle);
+}
+
+.assignment-acc-title {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.assignment-acc-due {
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.assignment-acc-panel {
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.assignment-detail-block h4 {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tag-text);
+}
+
+.assignment-detail-block p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.assignment-acc-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.modal-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: var(--surface-subtle);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.modal-blank-preview {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--bg);
+}
+
+.modal-blank-preview img {
+  max-width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 10px;
+  border-radius: 8px;
+}
+
+/* 4.4 The ELAR Weekly Classroom Gazette */
+.gazette-masthead {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--ink);
+  border-bottom: 3px double var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 22px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.gazette-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.gazette-masthead-title {
+  margin: 0 0 6px;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.gazette-highlights-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.word-callout-card {
+  background: var(--board-bg);
+  color: var(--board-text);
+  border: 1px solid var(--board-border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.word-callout-term {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--gold-soft);
+  margin: 4px 0 6px;
+}
+
+.class-wins-callout {
+  background: var(--gold-tint);
+  border: 1px solid rgba(194, 155, 56, 0.4);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+}
+
+/* 4.5 Calendar 3-View Switcher, 48h Pulsing Gold, Timeline List */
+@keyframes pulseGold {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(194, 155, 56, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(194, 155, 56, 0.08);
+  }
+}
+
+.is-due-soon-48h {
+  animation: pulseGold 2.1s infinite;
+  border: 1.5px solid var(--gold) !important;
+}
+
+.due-soon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--gold);
+  color: #141413;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.calendar-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timeline-day-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  box-shadow: var(--shadow-sm);
+}
+
+.timeline-day-card.is-today {
+  border-left: 5px solid var(--gold);
+  background: var(--gold-tint);
+}
+
+.timeline-date-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline-day-name {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tag-text);
+}
+
+.timeline-day-label {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.timeline-events-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-event-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+/* 4.6 / 6 Parent Resources: Zero-Motion Main List + Pastel Sticky Margin Sidebar */
+.parent-resources-shell,
+.parent-resources-shell * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.parents-editorial-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.parents-main-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.parent-section-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.parent-section-card.is-spotlighted {
+  border: 2px solid var(--gold);
+  background: var(--gold-tint);
+}
+
+.parent-section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.parent-section-num {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.wishlist-card {
+  background: var(--surface-subtle);
+  border: 1px dashed var(--gold);
+}
+
+.margin-notes-sidebar {
+  position: sticky;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sticky-note-card {
+  border-radius: 14px;
+  border: 1px solid rgba(20, 20, 19, 0.14);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  color: #141413;
+}
+
+.sticky-note-card.pastel-butter { background: #FEF3C7; }
+.sticky-note-card.pastel-mint { background: #D1FAE5; }
+.sticky-note-card.pastel-sky { background: #DBEAFE; }
+.sticky-note-card.pastel-rose { background: #FCE7F3; }
+.sticky-note-card.pastel-lavender { background: #EDE9FE; }
+.sticky-note-card.pastel-peach { background: #FFEDD5; }
+
+html[data-theme="dark"] .sticky-note-card {
+  color: #141413;
+}
+
+.sticky-note-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 12px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.sticky-note-body {
+  padding: 0 15px 13px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #272520;
+}
+
+/* Responsive adjustments for editorial structures */
+@media (max-width: 1060px) {
+  .hero-editorial-grid,
+  .hero-editorial-visual,
+  .today-ela-strip,
+  .meet-top-row,
+  .meet-two-col-grid,
+  .gazette-highlights-row,
+  .parents-editorial-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .strip-cell {
+    padding-right: 0;
+    padding-bottom: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .strip-cell:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .numbered-nav-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .margin-notes-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 680px) {
+  .numbered-nav-grid,
+  .assignment-acc-panel,
+  .timeline-day-card {
+    grid-template-columns: 1fr;
+  }
+
+  .assignment-acc-trigger {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
   }
 }

@@ -60,12 +60,16 @@ const DEFAULT_DATA = {
   currentQuarter: "2nd Nine Weeks",
   pinnedNote:
     "Bring your charged Chromebook and independent reading book daily. Ch. 1–4 Reading Check is this Friday!",
+  dailyReminder:
+    "15 minutes of independent reading every day — bring your spiral, charged Chromebook, and library book.",
   weeklyFocus:
     "Analyzing how dialogue and tough choices reveal character motivation in Ender's Game, plus writing text-evidence paragraphs.",
   wordOfWeek: {
     word: "Resilience",
     definition: "Recovering quickly from setbacks or adapting under pressure.",
   },
+  classWins:
+    "88% of students hit their weekly independent reading goal last week! Shoutout to every period for focused Socratic discussions.",
   reminders: [
     { label: "Thursday", text: "Library book check-out & renewal" },
     { label: "Daily", text: "15 minutes of independent reading" },
@@ -126,6 +130,18 @@ const DEFAULT_DATA = {
       { label: "Class Platform (e.g., Google Classroom / Canvas)", note: "Add platform link", url: "" },
       { label: "Bernal Library Resources", note: "Add library link", url: "" },
       { label: "School Contact Information", note: "Add school contact link", url: "" },
+    ],
+    policies: [
+      "Early pick-up & attendance changes go through the Bernal MS front office.",
+      "Students have 3 school days per excused absence to turn in missed work without penalty.",
+      "Retakes and quiz corrections are open during morning tutoring (Tue & Thu, 7:45 AM).",
+    ],
+    conferences:
+      "Parent conferences are available during 3rd Period (10:15 – 11:00 AM) or before school by email request.",
+    wishList: [
+      "Facial tissues & hand sanitizer for flu season",
+      "3×3 pastel sticky notes for novel annotations",
+      "Standard #2 pencils and highlighters",
     ],
   },
   quarterOverviews: {
@@ -403,8 +419,10 @@ async function syncStateToCloud(data) {
     homePhoto: data.homePhoto || "",
     currentQuarter: data.currentQuarter || "2nd Nine Weeks",
     pinnedNote: data.pinnedNote ?? "",
+    dailyReminder: data.dailyReminder ?? "",
     weeklyFocus: data.weeklyFocus ?? "",
     wordOfWeek: data.wordOfWeek || DEFAULT_DATA.wordOfWeek,
+    classWins: data.classWins ?? "",
     reminders: data.reminders || [],
     teacherProfile: data.teacherProfile || DEFAULT_DATA.teacherProfile,
     parentResources: data.parentResources || DEFAULT_DATA.parentResources,
@@ -607,12 +625,32 @@ let pendingTeacherPhotoData = null;
 let pendingNewsPhotoData = "";
 let pendingBlankCopyData = "";
 let pendingBlankCopyName = "";
+let countdownIntervalId = null;
+let activeSpotlightSection = null;
+const openStickyIds = new Set(["sn-contact"]);
+let activeModalTriggerEl = null;
+let openModalAssignmentId = null;
 
 const TODAY_DATE = new Date();
-let calendarMode = "month"; // "month" | "biweekly"
+let calendarUserSelectedMode = false;
+let calendarMode = window.innerWidth <= 768 ? "week" : "month"; // "month" | "week" | "biweekly"
 let calendarCursor = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), 1);
+let weekStart = getSundayOfWeek(TODAY_DATE);
 let biweeklyStart = getSundayOfWeek(TODAY_DATE);
 let selectedCalendarDate = toIsoDate(TODAY_DATE);
+
+const NISD_2026_2027_CALENDAR = [
+  { id: "nisd-1", date: "2026-08-10", title: "NISD First Day of School", kind: "event", note: "Northside ISD 2026–2027 school year begins" },
+  { id: "nisd-2", date: "2026-09-07", title: "Labor Day — No School (NISD)", kind: "noschool", note: "Northside ISD District Holiday" },
+  { id: "nisd-3", date: "2026-10-13", title: "Student Holiday / Teacher Planning (NISD)", kind: "noschool", note: "No school for students" },
+  { id: "nisd-4", date: "2026-11-03", title: "Staff Development — No School (NISD)", kind: "noschool", note: "No school for students" },
+  { id: "nisd-5", date: "2026-11-23", endDate: "2026-11-27", title: "Thanksgiving Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
+  { id: "nisd-6", date: "2026-12-21", endDate: "2027-01-01", title: "Winter Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
+  { id: "nisd-7", date: "2027-01-04", title: "Student Holiday / Teacher Planning (NISD)", kind: "noschool", note: "No school for students" },
+  { id: "nisd-8", date: "2027-02-16", title: "Student Holiday / Staff Development (NISD)", kind: "noschool", note: "No school for students (weather makeup reserve)" },
+  { id: "nisd-9", date: "2027-03-08", endDate: "2027-03-12", title: "Spring Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
+  { id: "nisd-10", date: "2027-05-26", title: "NISD Last Day of School", kind: "event", note: "Final day of the 2026–2027 NISD school year" },
+];
 
 function toIsoDate(d) {
   const y = d.getFullYear();
@@ -668,6 +706,7 @@ function applyTheme(theme) {
   const btn = document.getElementById("theme-toggle-btn");
   if (btn) {
     btn.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+    btn.setAttribute("aria-checked", next === "dark" ? "true" : "false");
   }
 }
 
@@ -748,32 +787,132 @@ function renderNav() {
 
   [desktopNav, mobileNav].forEach((navEl) => {
     navEl.querySelectorAll("[data-tab]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.tab === currentTab);
+      const isActive = btn.dataset.tab === currentTab;
+      btn.classList.toggle("is-active", isActive);
+      if (isActive) {
+        btn.setAttribute("aria-current", "page");
+      } else {
+        btn.removeAttribute("aria-current");
+      }
     });
   });
 
+  const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+  if (mobileMenuBtn) {
+    mobileMenuBtn.setAttribute("aria-expanded", mobileNav.classList.contains("is-open") ? "true" : "false");
+  }
+
   requestAnimationFrame(positionDesktopNavIndicator);
+}
+
+function getDueEndTimestampMs(isoDate) {
+  if (!isoDate) return null;
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return null;
+  const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 23, 59, 59, 999);
+  return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+}
+
+function getNextCountdownAssignment() {
+  const nowMs = Date.now();
+  const ordered = sortChronologically(state.assignments || []);
+  const futureMatch = ordered.find((a) => {
+    const dueMs = getDueEndTimestampMs(a.dueDate);
+    return dueMs && dueMs > nowMs;
+  });
+  return futureMatch || ordered.find((a) => a.status === "upcoming") || ordered[0] || null;
+}
+
+function updateLiveCountdownEl() {
+  const el = document.getElementById("ela-countdown");
+  if (!el) return;
+  const targetMs = Number(el.dataset.dueMs);
+  if (!targetMs || Number.isNaN(targetMs)) {
+    el.innerHTML = `<span class="mini-item-meta">No active due date</span>`;
+    return;
+  }
+  const diff = Math.max(0, targetMs - Date.now());
+  if (diff === 0) {
+    el.innerHTML = `<span class="due-soon-pill">Due Today</span>`;
+    return;
+  }
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  el.innerHTML = `
+    <span class="countdown-unit"><span class="countdown-num">${days}</span><span class="countdown-lbl">D</span></span>
+    <span class="countdown-unit"><span class="countdown-num">${String(hours).padStart(2, "0")}</span><span class="countdown-lbl">H</span></span>
+    <span class="countdown-unit"><span class="countdown-num">${String(mins).padStart(2, "0")}</span><span class="countdown-lbl">M</span></span>
+    <span class="countdown-unit"><span class="countdown-num">${String(secs).padStart(2, "0")}</span><span class="countdown-lbl">S</span></span>
+  `;
+}
+
+function startLiveCountdown() {
+  if (countdownIntervalId) {
+    clearInterval(countdownIntervalId);
+    countdownIntervalId = null;
+  }
+  const el = document.getElementById("ela-countdown");
+  if (!el) return;
+  updateLiveCountdownEl();
+  countdownIntervalId = setInterval(updateLiveCountdownEl, 1000);
 }
 
 function renderHome() {
   const orderedUpcoming = sortChronologically(
     state.assignments.filter((a) => a.status === "upcoming")
   );
-  const nextAssignment = orderedUpcoming[0] || sortChronologically(state.assignments)[0];
-  const upcomingList = orderedUpcoming.slice(0, 3);
+  const nextAssignment = getNextCountdownAssignment() || orderedUpcoming[0];
+  const nextDueMs = nextAssignment ? getDueEndTimestampMs(nextAssignment.dueDate) : "";
+  const dailyReminderText =
+    state.dailyReminder ||
+    state.pinnedNote ||
+    (state.reminders && state.reminders[0] ? `${state.reminders[0].label}: ${state.reminders[0].text}` : "");
+
+  const navCards = [
+    {
+      num: "01",
+      tab: "assignments",
+      title: "Assignments",
+      desc: "View Nine Weeks pacing, due dates, requirements, and blank copies.",
+      cta: "Open assignments →",
+    },
+    {
+      num: "02",
+      tab: "news",
+      title: "Weekly News",
+      desc: "Read The ELAR Weekly gazette, Word of the Week, and class wins.",
+      cta: "Read Weekly News →",
+    },
+    {
+      num: "03",
+      tab: "calendar",
+      title: "Calendar",
+      desc: "Track class due dates alongside the NISD 2026–2027 holiday schedule.",
+      cta: "View calendar →",
+    },
+    {
+      num: "04",
+      tab: "parents",
+      title: "Parent Resources",
+      desc: "Quick policies, supply list, conference info, and helpful school links.",
+      cta: "Open resources →",
+    },
+  ];
 
   return `
-    <section class="hero-grid">
-      <div>
+    <section class="hero-editorial-grid" aria-label="Classroom introduction">
+      <div class="hero-editorial-copy">
         <div class="eyebrow">
-          <span class="eyebrow-dot"></span>
+          <span class="eyebrow-dot" aria-hidden="true"></span>
           <span>${escapeHtml(state.school)} • ${escapeHtml(state.room)}</span>
         </div>
         <h1 class="hero-title">
           8th Grade <span class="accent">English Language Arts &amp; Reading</span>
         </h1>
         <p class="hero-lead">
-          Your quick hub for what we're reading, what's due this week, and how to stay on track in ${escapeHtml(state.teacher)}'s class.
+          Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with ${escapeHtml(state.teacher)}.
         </p>
         <div class="hero-cta-row">
           <button type="button" class="btn-primary" data-tab="assignments">
@@ -785,163 +924,110 @@ function renderHome() {
         </div>
       </div>
 
-      <div class="hero-board">
-        <div class="teacher-photo-box" title="Homepage photo">
-          ${
-            state.homePhoto
-              ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
-              : `<div class="photo-placeholder-icon">MY</div>
-                 <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-                 <div class="photo-placeholder-sub">Add your photo here</div>`
-          }
+      <div class="hero-editorial-visual">
+        <div class="hero-portrait-wrap">
+          <div class="handwritten-arrow-note" aria-hidden="true">
+            <span>Hi, I'm your teacher!</span>
+            <svg class="handwritten-arrow-svg" viewBox="0 0 42 26" fill="none">
+              <path d="M3 6C14 3 25 8 32 20M32 20L24 18M32 20L35 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="polaroid-frame">
+            <div class="polaroid-photo-slot">
+              ${
+                state.homePhoto
+                  ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
+                  : `<div class="photo-placeholder-icon">MY</div>
+                     <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+                     <div class="photo-placeholder-sub">8th Grade ELAR</div>`
+              }
+            </div>
+            <div class="polaroid-caption">${escapeHtml(state.teacher)} • 8th Grade ELAR</div>
+          </div>
         </div>
 
-        <div class="status-stack">
-          <div class="status-tile" data-tab="assignments" role="button" tabindex="0">
+        <div class="hero-compact-cards">
+          <div class="compact-status-card" data-tab="assignments" role="button" tabindex="0">
             <div class="status-label">Next Up</div>
-            <div class="status-main">
+            <div class="compact-status-title">
               ${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}
             </div>
             <div class="status-sub">
               ${
                 nextAssignment
-                  ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for requirements`
+                  ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for details`
                   : "No upcoming assignments posted"
               }
             </div>
           </div>
 
-          <div class="status-tile" data-tab="news" role="button" tabindex="0">
+          <div class="compact-status-card is-dark-accent" data-tab="news" role="button" tabindex="0">
             <div class="status-label">Now Reading</div>
-            <div class="status-main">${escapeHtml(state.nowReading || "No book posted yet")}</div>
-            <div class="status-sub">${escapeHtml(state.nowReadingDetail || "")}</div>
-          </div>
-        </div>
-
-        <div class="status-tile agenda-tile" data-tab="calendar" role="button" tabindex="0">
-          <div>
-            <div class="status-label">In ${escapeHtml(state.room || "Class")} Today</div>
-            <div class="status-main">Read • Discuss • Write</div>
-            <div class="status-sub">
-              ${
-                state.nowReading
-                  ? `15-min independent reading + text-evidence practice on ${escapeHtml(state.nowReading)}.`
-                  : "15-min independent reading + text-evidence practice."
-              }
-            </div>
-          </div>
-          <div class="status-sub" style="margin-top: 12px; color: var(--gold-soft); font-weight: 600;">
-            ${state.tutoring ? `Tutoring: ${escapeHtml(state.tutoring)} →` : "View calendar →"}
+            <div class="compact-status-title">${escapeHtml(state.nowReading || "No book posted yet")}</div>
+            <div class="status-sub">${escapeHtml(state.nowReadingDetail || "Class novel study")}</div>
           </div>
         </div>
       </div>
     </section>
 
-    ${
-      state.pinnedNote
-        ? `<section class="pinned-banner">
-            <div class="pinned-left">
-              <div class="pinned-icon" aria-hidden="true">📌</div>
-              <div>
-                <div class="pinned-kicker">Pinned Classroom Note</div>
-                <div class="pinned-text">${escapeHtml(state.pinnedNote)}</div>
-              </div>
-            </div>
-          </section>`
-        : ""
-    }
-
-    <section>
-      <div class="section-header-row">
-        <h2 class="section-heading">At-a-Glance Classroom Tidbits</h2>
-        <span class="section-sub">Updated for this week • Use the top tabs for full pages</span>
+    <section class="today-ela-strip" aria-label="Today in ELA">
+      <div class="strip-cell">
+        <span class="strip-kicker">1 • This Week's Focus</span>
+        <p class="strip-body">${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</p>
       </div>
 
-      <div class="tidbits-grid">
-        <article class="tidbit-card">
-          <div>
-            <span class="tidbit-tag">This Week's Focus</span>
-            <h3 class="tidbit-title">What We're Learning</h3>
-            <p class="tidbit-body">${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</p>
-            <div class="word-pill">
-              <strong>Word of the Week:</strong> ${escapeHtml(state.wordOfWeek.word)} — ${escapeHtml(state.wordOfWeek.definition)}
-            </div>
-          </div>
-          <button type="button" class="card-link-btn" data-tab="news">
-            Read weekly news →
-          </button>
-        </article>
+      <div class="strip-cell">
+        <span class="strip-kicker">2 • Next Due Countdown</span>
+        <p class="strip-body">
+          ${nextAssignment ? escapeHtml(nextAssignment.title) : "All caught up!"}
+        </p>
+        <div
+          class="countdown-readout"
+          id="ela-countdown"
+          data-due-ms="${nextDueMs ? String(nextDueMs) : ""}"
+          aria-live="off"
+        ></div>
+      </div>
 
-        <article class="tidbit-card">
-          <div>
-            <span class="tidbit-tag">Due Soon</span>
-            <h3 class="tidbit-title">Upcoming Checkpoints</h3>
-            <ul class="mini-list">
-              ${
-                upcomingList.length
-                  ? upcomingList
-                      .map(
-                        (item) => `
-                          <li class="mini-list-item">
-                            <span class="mini-item-name">${escapeHtml(item.title)}</span>
-                            <span class="mini-item-meta">${escapeHtml(formatDueDate(item.dueDate))}</span>
-                          </li>
-                        `
-                      )
-                      .join("")
-                  : `<li class="mini-list-item"><span class="mini-item-name">All caught up!</span></li>`
-              }
-            </ul>
-          </div>
-          <button type="button" class="card-link-btn" data-tab="assignments">
-            See all assignments →
-          </button>
-        </article>
+      <div class="strip-cell">
+        <span class="strip-kicker">3 • Daily Reminder</span>
+        <p class="strip-body">${escapeHtml(dailyReminderText || "Bring your charged Chromebook & book daily.")}</p>
+      </div>
+    </section>
 
-        <article class="tidbit-card">
-          <div>
-            <span class="tidbit-tag">Quick Reminders</span>
-            <h3 class="tidbit-title">Daily Essentials</h3>
-            <ul class="bullet-list">
-              ${state.reminders
-                .map(
-                  (r) =>
-                    `<li><strong>${escapeHtml(r.label)}:</strong> ${escapeHtml(r.text)}</li>`
-                )
-                .join("")}
-            </ul>
-          </div>
-          <button type="button" class="card-link-btn" data-tab="calendar">
-            Open class calendar →
-          </button>
-        </article>
+    <section aria-label="Welcome and page directory">
+      <div class="welcome-callout-card">
+        <div>
+          <span class="tidbit-tag">Welcome Families</span>
+          <h2 class="welcome-callout-title">Your window to our classroom</h2>
+          <p class="welcome-callout-body">
+            Use the quick guide below—or the top tabs anytime—to check due dates, review weekly dispatches, or reach ${escapeHtml(state.teacher)}.
+          </p>
+        </div>
+        ${
+          state.email
+            ? `<button type="button" class="btn-outline-sm" data-copy-email>
+                Email: ${escapeHtml(state.email)} (Copy)
+              </button>`
+            : ""
+        }
+      </div>
 
-        <article class="tidbit-card">
-          <div>
-            <span class="tidbit-tag">Contact &amp; Help</span>
-            <h3 class="tidbit-title">Reach ${escapeHtml(state.teacher)}</h3>
-            <ul class="mini-list">
-              <li class="mini-list-item">
+      <div class="numbered-nav-grid">
+        ${navCards
+          .map(
+            (card) => `
+              <article class="numbered-nav-card" data-tab="${card.tab}" role="button" tabindex="0">
                 <div>
-                  <div class="mini-item-name">Email</div>
-                  <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+                  <div class="numbered-index" aria-hidden="true">${card.num}</div>
+                  <h3 class="tidbit-title" style="margin-top: 8px;">${escapeHtml(card.title)}</h3>
+                  <p class="tidbit-body">${escapeHtml(card.desc)}</p>
                 </div>
-                <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
-              </li>
-              <li class="mini-list-item">
-                <span class="mini-item-name">Tutoring</span>
-                <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
-              </li>
-              <li class="mini-list-item">
-                <span class="mini-item-name">Conference</span>
-                <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
-              </li>
-            </ul>
-          </div>
-          <button type="button" class="card-link-btn" data-tab="parents">
-            Parent resources &amp; policies →
-          </button>
-        </article>
+                <span class="card-link-btn">${card.cta}</span>
+              </article>
+            `
+          )
+          .join("")}
       </div>
     </section>
   `;
@@ -961,16 +1047,15 @@ function renderAssignments() {
   return `
     <div class="page-header">
       <h1 class="page-title">Assignments</h1>
-      <p class="page-desc">Browse by Nine Weeks and category, listed in chronological order. Click any assignment row for details.</p>
+      <p class="page-desc">Browse by Nine Weeks and category in chronological order. Expand any card for details or open the blank copy modal.</p>
     </div>
 
-    <div class="quarter-tabs" role="tablist" aria-label="Nine Weeks">
+    <div class="quarter-tabs" role="group" aria-label="Nine Weeks">
       ${NINE_WEEKS.map(
         (quarter) => `
           <button
             type="button"
-            role="tab"
-            aria-selected="${activeQuarter === quarter}"
+            aria-pressed="${activeQuarter === quarter}"
             class="quarter-tab-btn ${activeQuarter === quarter ? "is-active" : ""}"
             data-quarter="${quarter}"
           >
@@ -980,12 +1065,19 @@ function renderAssignments() {
       ).join("")}
     </div>
 
-    <div class="filter-row" aria-label="Assignment categories">
+    <section class="quarter-overview-card">
+      <span class="tidbit-tag">${escapeHtml(activeQuarter)} Overview</span>
+      <h2 class="quarter-overview-title">${escapeHtml(overview.title)}</h2>
+      <p class="quarter-overview-desc">${escapeHtml(overview.summary || "No overview posted for this Nine Weeks yet.")}</p>
+    </section>
+
+    <div class="filter-row" role="group" aria-label="Filter assignments by type">
       ${ASSIGNMENT_CATEGORIES.map((category) => {
         const dotClass = category === "All" ? "" : `cat-${category.toLowerCase()}`;
         return `
           <button
             type="button"
+            aria-pressed="${assignmentCategory === category}"
             class="filter-chip ${assignmentCategory === category ? "is-active" : ""}"
             data-category="${category}"
           >
@@ -996,70 +1088,70 @@ function renderAssignments() {
       }).join("")}
     </div>
 
-    <section class="quarter-overview-card">
-      <span class="tidbit-tag">${escapeHtml(activeQuarter)} Overview</span>
-      <h2 class="quarter-overview-title">${escapeHtml(overview.title)}</h2>
-      <p class="quarter-overview-desc">${escapeHtml(overview.summary || "No overview posted for this Nine Weeks yet.")}</p>
-    </section>
-
     ${
       filtered.length
-        ? `<div class="assignments-table">
-            <div class="assignments-table-head">
-              <div>Name</div>
-              <div>Type</div>
-              <div>Due Date</div>
-              <div>Points</div>
-            </div>
-            <div>
-              ${filtered
-                .map((a) => {
-                  const typeSlug = (a.category || "Classwork").toLowerCase();
-                  const isOpen = expandedAssignmentId === a.id;
-                  return `
-                    <div class="assignment-row-wrap">
-                      <button
-                        type="button"
-                        class="assignment-row type-${typeSlug} ${isOpen ? "is-expanded" : ""}"
-                        data-toggle-assignment="${escapeHtml(a.id)}"
-                        aria-expanded="${isOpen}"
-                      >
-                        <div class="assignment-row-name">
-                          <span>${escapeHtml(a.title)}</span>
-                          <span class="row-chevron" aria-hidden="true">▼</span>
-                        </div>
-                        <div>
-                          <span class="type-pill type-${typeSlug}">${escapeHtml(a.category || "Classwork")}</span>
-                        </div>
-                        <div class="assignment-row-date">${escapeHtml(formatDueDate(a.dueDate))}</div>
-                        <div class="assignment-row-points">${escapeHtml(String(a.points ?? 100))}</div>
-                      </button>
-                      ${
-                        isOpen
-                          ? `<div class="assignment-drawer">
-                              <div><span>What It Is</span>${escapeHtml(a.what)}</div>
-                              <div><span>What's Required</span>${escapeHtml(a.required)}</div>
-                              <div><span>Example / Tip</span>${escapeHtml(a.example)}</div>
-                              ${
-                                a.blankCopyData || a.blankCopyUrl
-                                  ? `<div class="blank-copy-row">
-                                      <span style="margin:0;">Blank Copy Available</span>
-                                      ${
-                                        a.blankCopyData
-                                          ? `<a class="btn-outline-sm" href="${escapeHtml(a.blankCopyData)}" download="${escapeHtml(a.blankCopyName || "assignment-blank-copy")}">Download ${escapeHtml(a.blankCopyName || "Blank Copy")} ↓</a>`
-                                          : `<a class="btn-outline-sm" href="${escapeHtml(a.blankCopyUrl)}" target="_blank" rel="noopener noreferrer">Open Blank Copy ↗</a>`
-                                      }
-                                    </div>`
-                                  : ""
-                              }
-                            </div>`
-                          : ""
-                      }
-                    </div>
-                  `;
-                })
-                .join("")}
-            </div>
+        ? `<div class="assignments-accordion-list">
+            ${filtered
+              .map((a) => {
+                const typeSlug = (a.category || "Classwork").toLowerCase();
+                const isOpen = expandedAssignmentId === a.id;
+                const panelId = `assign-panel-${a.id}`;
+                return `
+                  <article class="assignment-acc-card type-${typeSlug}">
+                    <button
+                      type="button"
+                      class="assignment-acc-trigger"
+                      data-toggle-assignment="${escapeHtml(a.id)}"
+                      aria-expanded="${isOpen}"
+                      aria-controls="${escapeHtml(panelId)}"
+                    >
+                      <span class="type-pill type-${typeSlug}">${escapeHtml(a.category || "Classwork")}</span>
+                      <span class="assignment-acc-title">${escapeHtml(a.title)}</span>
+                      <span class="assignment-acc-due">Due ${escapeHtml(formatDueDate(a.dueDate))} • ${escapeHtml(String(a.points ?? 100))} pts</span>
+                      <span class="row-chevron" aria-hidden="true">${isOpen ? "▲" : "▼"}</span>
+                    </button>
+                    ${
+                      isOpen
+                        ? `<div class="assignment-acc-panel" id="${escapeHtml(panelId)}">
+                            <div class="assignment-detail-block">
+                              <h4>What It Is</h4>
+                              <p>${escapeHtml(a.what || "Details coming soon.")}</p>
+                            </div>
+                            <div class="assignment-detail-block">
+                              <h4>Requirements</h4>
+                              <p>${escapeHtml(a.required || "Follow class directions.")}</p>
+                            </div>
+                            <div class="assignment-detail-block">
+                              <h4>Due Date</h4>
+                              <p>${escapeHtml(formatDueDate(a.dueDate))} (${escapeHtml(String(a.points ?? 100))} pts)</p>
+                            </div>
+                            <div class="assignment-detail-block">
+                              <h4>Example / Tip</h4>
+                              <p>${escapeHtml(a.example || "Check class anchor chart or rubric.")}</p>
+                            </div>
+                            <div class="assignment-acc-actions">
+                              <span class="mini-item-meta">
+                                ${
+                                  a.blankCopyData || a.blankCopyUrl
+                                    ? `Blank copy attached${a.blankCopyName ? `: ${escapeHtml(a.blankCopyName)}` : ""}`
+                                    : "Full breakdown & printable details"
+                                }
+                              </span>
+                              <button
+                                type="button"
+                                class="btn-primary"
+                                data-open-assignment-modal="${escapeHtml(a.id)}"
+                              >
+                                View Details &amp; Blank Copy →
+                              </button>
+                            </div>
+                          </div>`
+                        : ""
+                    }
+                  </article>
+                `;
+              })
+              .join("")}
           </div>`
         : `<div class="card-panel">
             <h2 class="tidbit-title">No ${assignmentCategory === "All" ? "" : escapeHtml(assignmentCategory) + " "}assignments in ${escapeHtml(activeQuarter)} yet</h2>
@@ -1085,101 +1177,137 @@ function renderAbout() {
       <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)}${state.room ? ` (${escapeHtml(state.room)})` : ""}</p>
     </div>
 
-    <section class="teacher-profile-hero">
-      <div class="teacher-photo-box teacher-profile-photo" title="Space for your photo">
-        ${
-          p.photo
-            ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(state.teacher)}" />`
-            : `<div class="photo-placeholder-icon">MY</div>
-               <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-               <div class="photo-placeholder-sub">Space for your photo</div>`
-        }
+    <section class="meet-top-row">
+      <div class="polaroid-frame is-straight">
+        <div class="polaroid-photo-slot" title="Space for your photo">
+          ${
+            p.photo
+              ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(state.teacher)}" />`
+              : `<div class="photo-placeholder-icon">MY</div>
+                 <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+                 <div class="photo-placeholder-sub">Space for your photo</div>`
+          }
+        </div>
+        <div class="polaroid-caption">${escapeHtml(state.teacher)} • Room ${escapeHtml(state.room || "214")}</div>
       </div>
 
-      <div>
-        <div class="status-label">About Me</div>
-        <h2 class="teacher-about-title">Hi, I'm ${escapeHtml(state.teacher)}</h2>
-        <p class="teacher-about-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
+      <div class="meet-intro-card">
+        <div class="status-label">Nice to Meet You</div>
+        <h2 class="teacher-about-title">Welcome to 8th Grade ELAR with ${escapeHtml(state.teacher)}</h2>
+        <p class="teacher-about-body">
+          ${escapeHtml(p.aboutMe || "Welcome to our classroom! I'm excited to read, write, and grow together with every student this year.")}
+        </p>
       </div>
     </section>
 
-    <section class="teacher-bento-grid">
+    <section class="meet-two-col-grid">
       <article class="card-panel">
-        <span class="tidbit-tag">Education</span>
+        <span class="section-num-badge">01 • About Me</span>
+        <h2 class="tidbit-title">A Little About ${escapeHtml(state.teacher)}</h2>
+        <p class="tidbit-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
+      </article>
+
+      <article class="card-panel">
+        <span class="section-num-badge">02 • Education</span>
         <h2 class="tidbit-title">Background &amp; Credentials</h2>
         ${renderBulletOrEmpty(p.education)}
       </article>
 
       <article class="card-panel">
-        <span class="tidbit-tag">Teaching Methods</span>
-        <h2 class="tidbit-title">How We Learn</h2>
+        <span class="section-num-badge">03 • How I Teach</span>
+        <h2 class="tidbit-title">Teaching Methods</h2>
         ${renderBulletOrEmpty(p.teachingMethods)}
       </article>
 
       <article class="card-panel">
-        <span class="tidbit-tag">What to Expect</span>
+        <span class="section-num-badge">04 • What to Expect</span>
         <h2 class="tidbit-title">Inside Our Classroom</h2>
         ${renderBulletOrEmpty(p.whatToExpect)}
       </article>
 
       <article class="card-panel">
-        <span class="tidbit-tag">Fun Facts</span>
+        <span class="section-num-badge">05 • A Few Fun Facts</span>
         <h2 class="tidbit-title">Beyond the Gradebook</h2>
         ${renderBulletOrEmpty(p.funFacts)}
       </article>
 
-      <article class="card-panel teacher-contact-card">
-        <span class="tidbit-tag">How to Contact Me</span>
+      <article class="card-panel">
+        <span class="section-num-badge">06 • How to Contact Me</span>
         <h2 class="tidbit-title">Let's Stay Connected</h2>
         ${
           p.contactNote
-            ? `<p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(p.contactNote)}</p>`
+            ? `<p class="tidbit-body" style="margin-bottom: 12px;">${escapeHtml(p.contactNote)}</p>`
             : ""
         }
-        <div class="contact-split-grid">
-          <ul class="mini-list">
-            <li class="mini-list-item">
-              <div>
-                <div class="mini-item-name">Email</div>
-                <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
-              </div>
-              ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
-            </li>
-            <li class="mini-list-item">
-              <span class="mini-item-name">Classroom</span>
-              <span class="mini-item-meta">${escapeHtml(state.room || "To be confirmed")}</span>
-            </li>
-          </ul>
-          <ul class="mini-list">
-            <li class="mini-list-item">
-              <span class="mini-item-name">Tutoring</span>
-              <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
-            </li>
-            <li class="mini-list-item">
-              <span class="mini-item-name">Conference Period</span>
-              <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
-            </li>
-          </ul>
-        </div>
+        <ul class="mini-list">
+          <li class="mini-list-item">
+            <div>
+              <div class="mini-item-name">Email</div>
+              <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
+            </div>
+            ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
+          </li>
+          <li class="mini-list-item">
+            <span class="mini-item-name">Tutoring</span>
+            <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
+          </li>
+          <li class="mini-list-item">
+            <span class="mini-item-name">Conference Period</span>
+            <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
+          </li>
+        </ul>
       </article>
     </section>
   `;
 }
 
 function renderNews() {
+  const wow = state.wordOfWeek || DEFAULT_DATA.wordOfWeek;
+  const classWinPost = (state.news || []).find((n) =>
+    (n.date || "").toLowerCase().includes("class wins")
+  );
+  const classWinsText =
+    state.classWins ||
+    (classWinPost ? `${classWinPost.title}: ${classWinPost.body}` : "") ||
+    "Ask your student about what our class celebrated this week!";
+  const chronologicalNews = [...(state.news || [])].sort((a, b) =>
+    String(b.date || "").localeCompare(String(a.date || ""))
+  );
+
   return `
-    <div class="page-header">
-      <h1 class="page-title">Weekly News</h1>
-      <p class="page-desc">What we're reading, classroom photos, wins, and reminders from ${escapeHtml(state.teacher)}.</p>
-    </div>
+    <header class="gazette-masthead">
+      <div class="gazette-meta-bar">
+        <span>${escapeHtml(state.school)} • 8th Grade ELAR</span>
+        <span>${escapeHtml(state.currentQuarter || activeQuarter)}</span>
+        <span>Edited by ${escapeHtml(state.teacher)}</span>
+      </div>
+      <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
+      <p class="page-desc" style="margin: 0 auto;">
+        Classroom dispatches, vocabulary spotlights, student wins, and photos from ${escapeHtml(state.room || "our room")}.
+      </p>
+    </header>
+
+    <section class="gazette-highlights-row" aria-label="Word of the Week and Class Wins">
+      <article class="word-callout-card">
+        <span class="status-label">Word of the Week</span>
+        <div class="word-callout-term">${escapeHtml(wow?.word || "Resilience")}</div>
+        <p class="teacher-about-body">${escapeHtml(wow?.definition || "")}</p>
+      </article>
+
+      <article class="class-wins-callout">
+        <span class="tidbit-tag">Class Wins Reminder</span>
+        <h2 class="tidbit-title">Celebrating Growth</h2>
+        <p class="tidbit-body">${escapeHtml(classWinsText)}</p>
+      </article>
+    </section>
 
     <div class="two-col-grid">
-      ${state.news
+      ${chronologicalNews
         .map(
           (n) => `
             <article class="card-panel news-card">
               <div class="news-card-top">
-                <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(n.date)}</span>
+                <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(formatDueDate(n.date))}</span>
               </div>
               ${
                 n.photo
@@ -1210,11 +1338,58 @@ const CALENDAR_LEGEND = [
   { kind: "test", label: "Tests" },
   { kind: "event", label: "School events" },
   { kind: "deadline", label: "Deadlines" },
-  { kind: "noschool", label: "No school" },
+  { kind: "noschool", label: "No school / Holidays" },
 ];
 
+function isDueWithin48Hours(isoDate, kind) {
+  if (!isoDate || (kind !== "assignment" && kind !== "test")) return false;
+  const dueMs = getDueEndTimestampMs(isoDate);
+  if (!dueMs) return false;
+  const nowMs = Date.now();
+  const startOfToday = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), TODAY_DATE.getDate()).getTime();
+  return dueMs >= startOfToday && dueMs - nowMs <= 48 * 3600 * 1000 + 86400000;
+}
+
+function expandEventRange(ev, source) {
+  const startParts = (ev.date || "").split("-");
+  if (startParts.length !== 3) return [];
+  const startDate = new Date(
+    Number(startParts[0]),
+    Number(startParts[1]) - 1,
+    Number(startParts[2])
+  );
+  const endParts = (ev.endDate || ev.date).split("-");
+  const endDate =
+    endParts.length === 3
+      ? new Date(Number(endParts[0]), Number(endParts[1]) - 1, Number(endParts[2]))
+      : startDate;
+  const label =
+    (CALENDAR_LEGEND.find((l) => l.kind === (ev.kind || "event")) || {}).label ||
+    "School events";
+  const metaParts = [label];
+  if (ev.time) metaParts.push(ev.time);
+
+  const items = [];
+  for (
+    let cursor = new Date(startDate);
+    cursor <= endDate;
+    cursor.setDate(cursor.getDate() + 1)
+  ) {
+    items.push({
+      id: ev.id || ev.title,
+      date: toIsoDate(cursor),
+      title: ev.title,
+      kind: ev.kind || "event",
+      source,
+      meta: metaParts.join(" • "),
+      note: ev.note || "",
+    });
+  }
+  return items;
+}
+
 function getCombinedCalendarEvents() {
-  const fromAssignments = state.assignments.map((a) => {
+  const fromAssignments = (state.assignments || []).map((a) => {
     let kind = "assignment";
     if (a.category === "Test" || a.category === "Quiz") kind = "test";
     else if (a.category === "Project") kind = "deadline";
@@ -1229,44 +1404,10 @@ function getCombinedCalendarEvents() {
     };
   });
 
-  const fromEvents = [];
-  state.events.forEach((ev) => {
-    const startParts = (ev.date || "").split("-");
-    if (startParts.length !== 3) return;
-    const startDate = new Date(
-      Number(startParts[0]),
-      Number(startParts[1]) - 1,
-      Number(startParts[2])
-    );
-    const endParts = (ev.endDate || ev.date).split("-");
-    const endDate =
-      endParts.length === 3
-        ? new Date(Number(endParts[0]), Number(endParts[1]) - 1, Number(endParts[2]))
-        : startDate;
-    const label =
-      (CALENDAR_LEGEND.find((l) => l.kind === (ev.kind || "event")) || {}).label ||
-      "School events";
-    const metaParts = [label];
-    if (ev.time) metaParts.push(ev.time);
+  const fromEvents = (state.events || []).flatMap((ev) => expandEventRange(ev, "event"));
+  const fromNisd = NISD_2026_2027_CALENDAR.flatMap((ev) => expandEventRange(ev, "nisd"));
 
-    for (
-      let cursor = new Date(startDate);
-      cursor <= endDate;
-      cursor.setDate(cursor.getDate() + 1)
-    ) {
-      fromEvents.push({
-        id: ev.id || ev.title,
-        date: toIsoDate(cursor),
-        title: ev.title,
-        kind: ev.kind || "event",
-        source: "event",
-        meta: metaParts.join(" • "),
-        note: ev.note || "",
-      });
-    }
-  });
-
-  return [...fromEvents, ...fromAssignments];
+  return [...fromNisd, ...fromEvents, ...fromAssignments];
 }
 
 function renderCalendar() {
@@ -1293,7 +1434,11 @@ function renderCalendar() {
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     const startGrid = getSundayOfWeek(firstDay);
-    const endGrid = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + (6 - lastDay.getDay()));
+    const endGrid = new Date(
+      lastDay.getFullYear(),
+      lastDay.getMonth(),
+      lastDay.getDate() + (6 - lastDay.getDay())
+    );
 
     for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
       cells.push({
@@ -1303,9 +1448,11 @@ function renderCalendar() {
       });
     }
   } else {
-    const start = new Date(biweeklyStart);
-    const end = new Date(biweeklyStart);
-    end.setDate(end.getDate() + 13);
+    const numDays = calendarMode === "week" ? 7 : 14;
+    const baseStart = calendarMode === "week" ? weekStart : biweeklyStart;
+    const start = new Date(baseStart);
+    const end = new Date(baseStart);
+    end.setDate(end.getDate() + numDays - 1);
 
     const startFmt = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const endFmt = end.toLocaleDateString("en-US", {
@@ -1315,7 +1462,7 @@ function renderCalendar() {
     });
     periodLabel = `${startFmt} – ${endFmt}`;
 
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < numDays; i++) {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
       cells.push({
@@ -1331,24 +1478,34 @@ function renderCalendar() {
   return `
     <div class="page-header">
       <h1 class="page-title">Calendar</h1>
-      <p class="page-desc">Assignments, tests, school events, and no-school days synced with the class schedule.</p>
+      <p class="page-desc">Class assignments and tests merged with the Northside ISD 2026–2027 holiday calendar. Items due within 48 hours glow in gold.</p>
     </div>
 
     <div class="calendar-toolbar">
-      <div class="cal-mode-toggle" role="tablist" aria-label="Calendar view">
+      <div class="cal-mode-toggle" role="group" aria-label="Calendar view">
         <button
           type="button"
           class="cal-mode-btn ${calendarMode === "month" ? "is-active" : ""}"
+          aria-pressed="${calendarMode === "month"}"
           data-cal-mode="month"
         >
           Month
         </button>
         <button
           type="button"
+          class="cal-mode-btn ${calendarMode === "week" ? "is-active" : ""}"
+          aria-pressed="${calendarMode === "week"}"
+          data-cal-mode="week"
+        >
+          This Week
+        </button>
+        <button
+          type="button"
           class="cal-mode-btn ${calendarMode === "biweekly" ? "is-active" : ""}"
+          aria-pressed="${calendarMode === "biweekly"}"
           data-cal-mode="biweekly"
         >
-          Next 2 weeks
+          Next 2 Weeks
         </button>
       </div>
 
@@ -1371,164 +1528,479 @@ function renderCalendar() {
       ).join("")}
     </div>
 
-    <div class="calendar-shell">
-      <div class="calendar-weekdays">
-        ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-          .map((day) => `<div class="calendar-weekday">${day}</div>`)
-          .join("")}
-      </div>
-
-      <div class="calendar-grid ${calendarMode === "biweekly" ? "is-biweekly" : ""}">
-        ${cells
-          .map((cell) => {
-            const dayEvents = eventsByDate[cell.iso] || [];
-            const isToday = cell.iso === todayIso;
-            const isSelected = cell.iso === selectedCalendarDate;
-            return `
-              <button
-                type="button"
-                class="calendar-cell ${cell.isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}"
-                data-cal-date="${cell.iso}"
-              >
-                <span class="cal-day-num">${cell.date.getDate()}</span>
-                <div class="cal-events-list">
-                  ${dayEvents
-                    .slice(0, calendarMode === "biweekly" ? 4 : 3)
-                    .map(
-                      (ev) => `
-                        <div class="cal-event-chip kind-${escapeHtml(ev.kind)}" title="${escapeHtml(ev.title)}">
-                          ${escapeHtml(ev.title)}
-                        </div>
-                      `
-                    )
-                    .join("")}
-                  ${
-                    dayEvents.length > (calendarMode === "biweekly" ? 4 : 3)
-                      ? `<div class="mini-item-meta">+${dayEvents.length - (calendarMode === "biweekly" ? 4 : 3)} more</div>`
-                      : ""
-                  }
-                </div>
-              </button>
-            `;
-          })
-          .join("")}
-      </div>
-    </div>
-
-    <section class="card-panel cal-day-detail">
-      <div class="section-header-row" style="margin-bottom: 10px;">
-        <h3 class="tidbit-title" style="margin:0;">${escapeHtml(formatDueDate(selectedCalendarDate))}</h3>
-        <span class="section-sub">${selectedEvents.length} item${selectedEvents.length === 1 ? "" : "s"}</span>
-      </div>
-      ${
-        selectedEvents.length
-          ? `<ul class="mini-list">
-              ${selectedEvents
-                .map(
-                  (ev) => `
-                    <li class="mini-list-item">
-                      <div>
-                        <div class="mini-item-name">${escapeHtml(ev.title)}</div>
-                        <div class="mini-item-meta">${escapeHtml(ev.meta)}</div>
-                        ${ev.note ? `<div class="tidbit-body" style="margin-top:4px;font-size:0.83rem;">${escapeHtml(ev.note)}</div>` : ""}
-                      </div>
-                      ${
-                        ev.source === "assignment"
-                          ? `<button type="button" class="btn-outline-sm" data-tab="assignments">View Assignment →</button>`
-                          : `<span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="margin-top:6px;"></span>`
-                      }
-                    </li>
-                  `
-                )
+    ${
+      calendarMode === "month"
+        ? `<div class="calendar-shell">
+            <div class="calendar-weekdays">
+              ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                .map((day) => `<div class="calendar-weekday">${day}</div>`)
                 .join("")}
-            </ul>`
-          : `<p class="tidbit-body">Nothing scheduled for this day.</p>`
-      }
-    </section>
+            </div>
+            <div class="calendar-grid">
+              ${cells
+                .map((cell) => {
+                  const dayEvents = eventsByDate[cell.iso] || [];
+                  const isToday = cell.iso === todayIso;
+                  const isSelected = cell.iso === selectedCalendarDate;
+                  return `
+                    <button
+                      type="button"
+                      class="calendar-cell ${cell.isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}"
+                      data-cal-date="${cell.iso}"
+                    >
+                      <span class="cal-day-num">${cell.date.getDate()}</span>
+                      <div class="cal-events-list">
+                        ${dayEvents
+                          .slice(0, 3)
+                          .map((ev) => {
+                            const urgentClass = isDueWithin48Hours(ev.date, ev.kind) ? "is-due-soon-48h" : "";
+                            return `
+                              <div class="cal-event-chip kind-${escapeHtml(ev.kind)} ${urgentClass}" title="${escapeHtml(ev.title)}">
+                                ${escapeHtml(ev.title)}
+                              </div>
+                            `;
+                          })
+                          .join("")}
+                        ${
+                          dayEvents.length > 3
+                            ? `<div class="mini-item-meta">+${dayEvents.length - 3} more</div>`
+                            : ""
+                        }
+                      </div>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+
+          <section class="card-panel cal-day-detail">
+            <div class="section-header-row" style="margin-bottom: 10px;">
+              <h3 class="tidbit-title" style="margin:0;">${escapeHtml(formatDueDate(selectedCalendarDate))}</h3>
+              <span class="section-sub">${selectedEvents.length} item${selectedEvents.length === 1 ? "" : "s"}</span>
+            </div>
+            ${
+              selectedEvents.length
+                ? `<ul class="mini-list">
+                    ${selectedEvents
+                      .map((ev) => {
+                        const urgent = isDueWithin48Hours(ev.date, ev.kind);
+                        return `
+                          <li class="mini-list-item ${urgent ? "is-due-soon-48h" : ""}" style="${urgent ? "padding:10px;border-radius:10px;" : ""}">
+                            <div>
+                              <div class="mini-item-name">
+                                ${escapeHtml(ev.title)}
+                                ${urgent ? `<span class="due-soon-pill">Due &lt; 48h</span>` : ""}
+                              </div>
+                              <div class="mini-item-meta">${escapeHtml(ev.meta)}</div>
+                              ${ev.note ? `<div class="tidbit-body" style="margin-top:4px;font-size:0.83rem;">${escapeHtml(ev.note)}</div>` : ""}
+                            </div>
+                            ${
+                              ev.source === "assignment"
+                                ? `<button type="button" class="btn-outline-sm" data-open-assignment-modal="${escapeHtml(ev.id)}">View Details →</button>`
+                                : `<span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="margin-top:6px;"></span>`
+                            }
+                          </li>
+                        `;
+                      })
+                      .join("")}
+                  </ul>`
+                : `<p class="tidbit-body">Nothing scheduled for this day.</p>`
+            }
+          </section>`
+        : `<div class="calendar-timeline-list" aria-label="${calendarMode === "week" ? "This Week Timeline" : "Next Two Weeks Timeline"}">
+            ${cells
+              .map((cell) => {
+                const dayEvents = eventsByDate[cell.iso] || [];
+                const isToday = cell.iso === todayIso;
+                const dayName = cell.date.toLocaleDateString("en-US", { weekday: "long" });
+                const dayLabel = cell.date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                return `
+                  <article class="timeline-day-card ${isToday ? "is-today" : ""}">
+                    <div class="timeline-date-col">
+                      <span class="timeline-day-name">${isToday ? `Today • ${dayName}` : dayName}</span>
+                      <span class="timeline-day-label">${dayLabel}</span>
+                    </div>
+                    <div class="timeline-events-col">
+                      ${
+                        dayEvents.length
+                          ? dayEvents
+                              .map((ev) => {
+                                const urgent = isDueWithin48Hours(ev.date, ev.kind);
+                                return `
+                                  <div class="timeline-event-row ${urgent ? "is-due-soon-48h" : ""}">
+                                    <div>
+                                      <div class="mini-item-name">
+                                        <span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span>
+                                        ${escapeHtml(ev.title)}
+                                        ${urgent ? `<span class="due-soon-pill">Due &lt; 48h</span>` : ""}
+                                      </div>
+                                      <div class="mini-item-meta">${escapeHtml(ev.meta)}${ev.note ? ` • ${escapeHtml(ev.note)}` : ""}</div>
+                                    </div>
+                                    ${
+                                      ev.source === "assignment"
+                                        ? `<button type="button" class="btn-outline-sm" data-open-assignment-modal="${escapeHtml(ev.id)}">Details →</button>`
+                                        : ""
+                                    }
+                                  </div>
+                                `;
+                              })
+                              .join("")
+                          : `<span class="mini-item-meta">No events or due dates scheduled.</span>`
+                      }
+                    </div>
+                  </article>
+                `;
+              })
+              .join("")}
+          </div>`
+    }
   `;
 }
 
 function renderParents() {
   const pr = state.parentResources || DEFAULT_DATA.parentResources;
+  const hasContactContent = Boolean(
+    pr.contactIntro || state.email || state.conference || state.tutoring
+  );
+  const policiesList = Array.isArray(pr.policies)
+    ? pr.policies
+    : pr.policies
+      ? [pr.policies]
+      : [];
+  const needList = Array.isArray(pr.whatStudentsNeed) ? pr.whatStudentsNeed : [];
+  const helpHomeList = [
+    ...(Array.isArray(pr.supportAtHome) ? pr.supportAtHome : []),
+    ...(Array.isArray(pr.ifStudentNeedsHelp) ? pr.ifStudentNeedsHelp : []),
+  ];
+  const populatedLinks = (Array.isArray(pr.helpfulLinks) ? pr.helpfulLinks : []).filter(
+    (l) => l && l.url && l.url.trim()
+  );
+  const conferencesText = (pr.conferences || "").trim();
+  const wishListItems = Array.isArray(pr.wishList) ? pr.wishList : [];
 
-  return `
-    <div class="page-header">
-      <h1 class="page-title">Parent Resources</h1>
-      <p class="page-desc">${escapeHtml(pr.subtitle)}</p>
-    </div>
+  const sections = [];
 
-    <div class="parents-top-grid">
-      <article class="card-panel">
-        <span class="tidbit-tag">Contact Me</span>
-        <h2 class="tidbit-title">Stay in Touch with ${escapeHtml(state.teacher)}</h2>
-        ${
-          pr.contactIntro
-            ? `<p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(pr.contactIntro)}</p>`
-            : ""
-        }
+  if (hasContactContent) {
+    sections.push({
+      id: "pr-contact",
+      stickyId: "sn-contact",
+      num: "01",
+      tag: "Contact",
+      title: `Reach ${state.teacher}`,
+      tldr: `Email ${state.email || "Mr. Young"} during the school day; replies arrive within 24 school hours.`,
+      pastel: "pastel-butter",
+      bodyHtml: `
+        ${pr.contactIntro ? `<p class="tidbit-body" style="margin-bottom: 12px;">${escapeHtml(pr.contactIntro)}</p>` : ""}
         <ul class="mini-list">
-          <li class="mini-list-item">
-            <div>
-              <div class="mini-item-name">School Email</div>
-              <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
-            </div>
-            ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
-          </li>
-          <li class="mini-list-item">
-            <span class="mini-item-name">Conference Period</span>
-            <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
-          </li>
-          <li class="mini-list-item">
-            <span class="mini-item-name">Tutoring Hours</span>
-            <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
-          </li>
+          ${
+            state.email
+              ? `<li class="mini-list-item">
+                  <div>
+                    <div class="mini-item-name">School Email</div>
+                    <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+                  </div>
+                  <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+                </li>`
+              : ""
+          }
+          ${
+            state.conference
+              ? `<li class="mini-list-item">
+                  <span class="mini-item-name">Conference Period</span>
+                  <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+                </li>`
+              : ""
+          }
+          ${
+            state.tutoring
+              ? `<li class="mini-list-item">
+                  <span class="mini-item-name">Tutoring Hours</span>
+                  <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+                </li>`
+              : ""
+          }
         </ul>
-      </article>
+      `,
+    });
+  }
 
-      <article class="card-panel">
-        <span class="tidbit-tag">What Students Need</span>
-        <h2 class="tidbit-title">Everyday Basics &amp; Routines</h2>
-        ${renderBulletOrEmpty(pr.whatStudentsNeed)}
-      </article>
-    </div>
+  if (policiesList.length) {
+    sections.push({
+      id: "pr-policies",
+      stickyId: "sn-policies",
+      num: "02",
+      tag: "Pick-up / Class Policies",
+      title: "Attendance, Make-Up Work & Retakes",
+      tldr: `Early dismissal runs through the front office, and excused absences allow 3 days for make-up work.`,
+      pastel: "pastel-mint",
+      bodyHtml: renderBulletOrEmpty(policiesList),
+    });
+  }
 
-    <div class="parents-bottom-grid">
-      <article class="card-panel">
-        <span class="tidbit-tag">Supporting Learning at Home</span>
-        <h2 class="tidbit-title">Simple Ways Families Can Help</h2>
-        ${renderBulletOrEmpty(pr.supportAtHome)}
-      </article>
+  if (needList.length) {
+    sections.push({
+      id: "pr-supplies",
+      stickyId: "sn-supplies",
+      num: "03",
+      tag: "Supply List",
+      title: "Everyday Classroom Essentials",
+      tldr: `Students bring a charged Chromebook, ELAR spiral notebook, pen/pencil, and independent reading book daily.`,
+      pastel: "pastel-sky",
+      bodyHtml: renderBulletOrEmpty(needList),
+    });
+  }
 
-      <article class="card-panel">
-        <span class="tidbit-tag">If Your Student Needs Help</span>
-        <h2 class="tidbit-title">Steps When Stuck or Behind</h2>
-        ${renderBulletOrEmpty(pr.ifStudentNeedsHelp)}
-      </article>
+  if (helpHomeList.length) {
+    sections.push({
+      id: "pr-home",
+      stickyId: "sn-home",
+      num: "04",
+      tag: "Helping at Home",
+      title: "Supporting Your Student & When They Need Help",
+      tldr: `Ask what we are reading, set a quiet homework spot, and check the Assignments tab together.`,
+      pastel: "pastel-rose",
+      bodyHtml: renderBulletOrEmpty(helpHomeList),
+    });
+  }
 
-      <article class="card-panel parents-links-card">
-        <span class="tidbit-tag">Helpful Links</span>
-        <h2 class="tidbit-title">Quick Family Links</h2>
+  if (populatedLinks.length) {
+    sections.push({
+      id: "pr-links",
+      stickyId: "sn-links",
+      num: "05",
+      tag: "Helpful Links",
+      title: "Quick Family Portals",
+      tldr: `One-tap access to district, library, gradebook, and classroom platforms.`,
+      pastel: "pastel-lavender",
+      bodyHtml: `
         <div class="helpful-links-stack">
-          ${pr.helpfulLinks
-            .map((link) =>
-              link.url
-                ? `<a class="helpful-link-item" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">
-                    <span>${escapeHtml(link.label)}</span>
-                    <span class="helpful-link-meta">Open ↗</span>
-                  </a>`
-                : `<div class="helpful-link-item">
-                    <span>${escapeHtml(link.label)}</span>
-                    <span class="helpful-link-meta">${escapeHtml(link.note || "Pending URL")}</span>
-                  </div>`
+          ${populatedLinks
+            .map(
+              (link) => `
+                <a class="helpful-link-item" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">
+                  <span>${escapeHtml(link.label)}</span>
+                  <span class="helpful-link-meta">Open ↗</span>
+                </a>
+              `
             )
             .join("")}
         </div>
-      </article>
+      `,
+    });
+  }
+
+  if (conferencesText) {
+    sections.push({
+      id: "pr-conferences",
+      stickyId: "sn-conferences",
+      num: "06",
+      tag: "Conferences",
+      title: "Schedule a Parent Conference",
+      tldr: `Book a 3rd-period or before-school conference via email whenever you'd like to check in.`,
+      pastel: "pastel-peach",
+      bodyHtml: `<p class="tidbit-body">${escapeHtml(conferencesText)}</p>`,
+    });
+  }
+
+  return `
+    <div class="parent-resources-shell">
+      <div class="page-header">
+        <h1 class="page-title">Parent Resources</h1>
+        <p class="page-desc">${escapeHtml(pr.subtitle || "How to reach me, stay up to date, and support your student's learning.")}</p>
+      </div>
+
+      <div class="parents-editorial-layout">
+        <div class="parents-main-list">
+          ${
+            sections.length
+              ? sections
+                  .map(
+                    (sec) => `
+                      <section
+                        id="${sec.id}"
+                        class="parent-section-card ${activeSpotlightSection === sec.id ? "is-spotlighted" : ""}"
+                      >
+                        <div class="parent-section-header">
+                          <span class="parent-section-num" aria-hidden="true">${sec.num}</span>
+                          <div>
+                            <span class="tidbit-tag" style="margin-bottom:2px;">${escapeHtml(sec.tag)}</span>
+                            <h2 class="tidbit-title" style="margin:0;">${escapeHtml(sec.title)}</h2>
+                          </div>
+                        </div>
+                        ${sec.bodyHtml}
+                      </section>
+                    `
+                  )
+                  .join("")
+              : `<div class="card-panel"><p class="tidbit-body">Parent resources are being updated—check back soon!</p></div>`
+          }
+
+          ${
+            wishListItems.length
+              ? `<section
+                  id="pr-wishlist"
+                  class="parent-section-card wishlist-card ${activeSpotlightSection === "pr-wishlist" ? "is-spotlighted" : ""}"
+                >
+                  <div class="parent-section-header">
+                    <span class="parent-section-num" aria-hidden="true">+</span>
+                    <div>
+                      <span class="tidbit-tag" style="margin-bottom:2px;">Optional Support</span>
+                      <h2 class="tidbit-title" style="margin:0;">Classroom Wish List</h2>
+                    </div>
+                  </div>
+                  ${renderBulletOrEmpty(wishListItems)}
+                </section>`
+              : ""
+          }
+        </div>
+
+        <aside class="margin-notes-sidebar" aria-label="Margin notes: one-sentence summaries">
+          <div class="tidbit-tag" style="margin-bottom:2px;">Margin Notes • Quick TL;DR</div>
+          ${sections
+            .map((sec) => {
+              const isOpen = openStickyIds.has(sec.stickyId);
+              const bodyId = `${sec.stickyId}-body`;
+              return `
+                <div class="sticky-note-card ${sec.pastel}">
+                  <button
+                    type="button"
+                    class="sticky-note-trigger"
+                    data-sticky-target="${sec.id}"
+                    data-sticky-id="${sec.stickyId}"
+                    aria-expanded="${isOpen}"
+                    aria-controls="${bodyId}"
+                  >
+                    <span>${sec.num}. ${escapeHtml(sec.tag)}</span>
+                    <span aria-hidden="true">${isOpen ? "−" : "+"}</span>
+                  </button>
+                  ${
+                    isOpen
+                      ? `<div class="sticky-note-body" id="${bodyId}">${escapeHtml(sec.tldr)}</div>`
+                      : ""
+                  }
+                </div>
+              `;
+            })
+            .join("")}
+        </aside>
+      </div>
     </div>
   `;
 }
 
+function openAssignmentModal(assignmentId, triggerEl) {
+  const assignment = (state.assignments || []).find((a) => a.id === assignmentId);
+  const backdrop = document.getElementById("assignment-modal-backdrop");
+  const titleEl = document.getElementById("assignment-modal-title");
+  const typeEl = document.getElementById("assignment-modal-type");
+  const bodyEl = document.getElementById("assignment-modal-body");
+  const closeBtn = document.getElementById("assignment-modal-close-btn");
+  if (!assignment || !backdrop || !titleEl || !typeEl || !bodyEl) return;
+
+  activeModalTriggerEl = triggerEl || document.activeElement;
+  openModalAssignmentId = assignment.id;
+  const typeSlug = (assignment.category || "Classwork").toLowerCase();
+  typeEl.className = `type-pill type-${typeSlug}`;
+  typeEl.textContent = assignment.category || "Classwork";
+  titleEl.textContent = assignment.title;
+
+  let blankCopyHtml = "";
+  if (assignment.blankCopyData) {
+    const isImage = assignment.blankCopyData.startsWith("data:image/");
+    const isPdf = assignment.blankCopyData.startsWith("data:application/pdf");
+    blankCopyHtml = `
+      <div class="modal-blank-preview">
+        <div class="strip-kicker">Blank Copy</div>
+        ${
+          isImage
+            ? `<img src="${escapeHtml(assignment.blankCopyData)}" alt="Blank copy preview for ${escapeHtml(assignment.title)}" />`
+            : isPdf
+              ? `<iframe src="${escapeHtml(assignment.blankCopyData)}" title="Blank copy PDF preview" style="width:100%;height:340px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;"></iframe>`
+              : `<p class="tidbit-body" style="margin-bottom:10px;">File ready: <strong>${escapeHtml(assignment.blankCopyName || "assignment-blank-copy")}</strong></p>`
+        }
+        <a
+          class="btn-primary"
+          href="${escapeHtml(assignment.blankCopyData)}"
+          download="${escapeHtml(assignment.blankCopyName || "assignment-blank-copy")}"
+        >
+          Download ${escapeHtml(assignment.blankCopyName || "Blank Copy")} ↓
+        </a>
+      </div>
+    `;
+  } else if (assignment.blankCopyUrl) {
+    blankCopyHtml = `
+      <div class="modal-blank-preview">
+        <div class="strip-kicker">Blank Copy Link</div>
+        <p class="tidbit-body" style="margin-bottom:10px;">Open the teacher's digital handout or Google Doc copy below.</p>
+        <a
+          class="btn-primary"
+          href="${escapeHtml(assignment.blankCopyUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open Blank Copy ↗
+        </a>
+      </div>
+    `;
+  } else {
+    blankCopyHtml = `
+      <div class="modal-blank-preview">
+        <div class="strip-kicker">Blank Copy</div>
+        <p class="tidbit-body">No digital file attached yet—pick up a paper copy in ${escapeHtml(state.room || "class")} or check the class platform.</p>
+      </div>
+    `;
+  }
+
+  bodyEl.innerHTML = `
+    <div class="modal-meta-strip">
+      <span>Quarter: ${escapeHtml(assignment.quarter || "")}</span>
+      <span>•</span>
+      <span>Due: ${escapeHtml(formatDueDate(assignment.dueDate))}</span>
+      <span>•</span>
+      <span>Points: ${escapeHtml(String(assignment.points ?? 100))}</span>
+    </div>
+    <div class="form-grid">
+      <div class="assignment-detail-block">
+        <h4>What It Is</h4>
+        <p>${escapeHtml(assignment.what || "Details coming soon.")}</p>
+      </div>
+      <div class="assignment-detail-block">
+        <h4>Requirements</h4>
+        <p>${escapeHtml(assignment.required || "Follow class instructions.")}</p>
+      </div>
+      <div class="assignment-detail-block">
+        <h4>Example / Tip</h4>
+        <p>${escapeHtml(assignment.example || "Ask Mr. Young if you need clarification.")}</p>
+      </div>
+      ${blankCopyHtml}
+    </div>
+  `;
+
+  backdrop.hidden = false;
+  backdrop.classList.add("is-open");
+  if (closeBtn) closeBtn.focus();
+}
+
+function closeAssignmentModal() {
+  const backdrop = document.getElementById("assignment-modal-backdrop");
+  if (!backdrop || backdrop.hidden) return;
+  backdrop.classList.remove("is-open");
+  backdrop.hidden = true;
+  openModalAssignmentId = null;
+  const trigger = activeModalTriggerEl;
+  activeModalTriggerEl = null;
+  if (trigger && typeof trigger.focus === "function") {
+    trigger.focus();
+  }
+}
+
 function renderMain() {
+  if (countdownIntervalId) {
+    clearInterval(countdownIntervalId);
+    countdownIntervalId = null;
+  }
+
   const root = document.getElementById("app-main");
   let pageMarkup = "";
   if (currentTab === "home") pageMarkup = renderHome();
@@ -1541,17 +2013,22 @@ function renderMain() {
 
   const slideDir = pendingTransitionDir;
   pendingTransitionDir = null;
-  const viewClass = slideDir ? `tab-view slide-${slideDir}` : "tab-view";
+  const useSlide = slideDir && currentTab !== "parents";
+  const viewClass = useSlide ? `tab-view slide-${slideDir}` : "tab-view";
   root.innerHTML = `<div class="${viewClass}">${pageMarkup}</div>`;
 
-  if (slideDir) {
+  if (useSlide) {
     const popTargets = root.querySelectorAll(
-      ".hero-grid, .pinned-banner, .tidbit-card, .teacher-profile-hero, .teacher-bento-grid > .card-panel, .quarter-overview-card, .assignments-table, .news-card, .calendar-shell, .cal-day-detail, .parents-top-grid > .card-panel, .parents-bottom-grid > .card-panel, .manage-page-grid > .card-panel, .auth-card-center"
+      ".hero-editorial-grid, .today-ela-strip, .welcome-callout-card, .numbered-nav-card, .meet-top-row, .meet-two-col-grid > .card-panel, .quarter-overview-card, .assignment-acc-card, .gazette-masthead, .gazette-highlights-row > article, .news-card, .calendar-shell, .cal-day-detail, .timeline-day-card, .manage-page-grid > .card-panel, .auth-card-center"
     );
     popTargets.forEach((el, idx) => {
       el.style.setProperty("--stagger-index", String(Math.min(idx, 7)));
       el.classList.add("pop-in");
     });
+  }
+
+  if (currentTab === "home") {
+    startLiveCountdown();
   }
 
   root.querySelectorAll("[data-tab]").forEach((el) => {
@@ -1592,6 +2069,30 @@ function renderMain() {
     });
   });
 
+  root.querySelectorAll("[data-open-assignment-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openAssignmentModal(btn.dataset.openAssignmentModal, btn);
+    });
+  });
+
+  root.querySelectorAll("[data-sticky-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const stickyId = btn.dataset.stickyId;
+      const targetSecId = btn.dataset.stickyTarget;
+      if (openStickyIds.has(stickyId)) {
+        openStickyIds.delete(stickyId);
+      } else {
+        openStickyIds.add(stickyId);
+      }
+      activeSpotlightSection = targetSecId;
+      renderMain();
+      const targetEl = document.getElementById(targetSecId);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "auto", block: "nearest" });
+      }
+    });
+  });
+
   root.querySelectorAll("[data-copy-email]").forEach((copyBtn) => {
     copyBtn.addEventListener("click", async () => {
       try {
@@ -1606,6 +2107,7 @@ function renderMain() {
 
   root.querySelectorAll("[data-cal-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      calendarUserSelectedMode = true;
       calendarMode = btn.dataset.calMode;
       renderMain();
     });
@@ -1616,6 +2118,8 @@ function renderMain() {
     calPrev.addEventListener("click", () => {
       if (calendarMode === "month") {
         calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
+      } else if (calendarMode === "week") {
+        weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7);
       } else {
         biweeklyStart = new Date(
           biweeklyStart.getFullYear(),
@@ -1632,6 +2136,8 @@ function renderMain() {
     calNext.addEventListener("click", () => {
       if (calendarMode === "month") {
         calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
+      } else if (calendarMode === "week") {
+        weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
       } else {
         biweeklyStart = new Date(
           biweeklyStart.getFullYear(),
@@ -1647,6 +2153,7 @@ function renderMain() {
   if (calToday) {
     calToday.addEventListener("click", () => {
       calendarCursor = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), 1);
+      weekStart = getSundayOfWeek(TODAY_DATE);
       biweeklyStart = getSundayOfWeek(TODAY_DATE);
       selectedCalendarDate = toIsoDate(TODAY_DATE);
       renderMain();
@@ -1871,7 +2378,11 @@ function renderManage() {
           </div>
           <div class="field">
             <label for="input-focus">This Week's Focus</label>
-            <textarea id="input-focus" rows="3">${escapeHtml(state.weeklyFocus)}</textarea>
+            <textarea id="input-focus" rows="2">${escapeHtml(state.weeklyFocus)}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-daily-reminder">Daily Reminder (Today in ELA Strip)</label>
+            <textarea id="input-daily-reminder" rows="2">${escapeHtml(state.dailyReminder ?? state.pinnedNote ?? "")}</textarea>
           </div>
         </div>
 
@@ -2048,7 +2559,30 @@ function renderManage() {
       </div>
     `;
   } else if (activeManageTab === "news") {
+    const wow = state.wordOfWeek || DEFAULT_DATA.wordOfWeek;
     sectionHtml = `
+      <form class="card-panel form-grid" id="manage-form-gazette" style="margin-bottom: 20px;">
+        <h2 class="tidbit-title" style="margin:0;">Word of the Week &amp; Class Wins Banner</h2>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="input-word-term">Word of the Week</label>
+            <input id="input-word-term" type="text" value="${escapeHtml(wow?.word || "")}" />
+          </div>
+          <div class="field">
+            <label for="input-word-def">Definition</label>
+            <input id="input-word-def" type="text" value="${escapeHtml(wow?.definition || "")}" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="input-class-wins">Class Wins Reminder</label>
+          <textarea id="input-class-wins" rows="2">${escapeHtml(state.classWins || "")}</textarea>
+        </div>
+        <div class="modal-actions">
+          <span></span>
+          <button type="submit" class="btn-primary">Save Gazette Highlights</button>
+        </div>
+      </form>
+
       <form class="manage-page-grid" id="manage-form-news">
         <div class="card-panel form-grid">
           <h2 class="tidbit-title" style="margin:0;">Weekly News Details</h2>
@@ -2238,18 +2772,30 @@ function renderManage() {
         </div>
 
         <div class="card-panel form-grid">
-          <h2 class="tidbit-title" style="margin:0;">Family Guidance Sections (one bullet per line)</h2>
+          <h2 class="tidbit-title" style="margin:0;">Family Guidance &amp; Policies (clear to auto-hide)</h2>
           <div class="field">
-            <label for="input-parent-need">What Students Need</label>
-            <textarea id="input-parent-need" rows="4">${escapeHtml(pr.whatStudentsNeed.join("\n"))}</textarea>
+            <label for="input-parent-policies">02. Pick-up / Class Policies (one per line)</label>
+            <textarea id="input-parent-policies" rows="3">${escapeHtml((Array.isArray(pr.policies) ? pr.policies : pr.policies ? [pr.policies] : []).join("\n"))}</textarea>
           </div>
           <div class="field">
-            <label for="input-parent-home">Supporting Learning at Home</label>
-            <textarea id="input-parent-home" rows="4">${escapeHtml(pr.supportAtHome.join("\n"))}</textarea>
+            <label for="input-parent-need">03. Supply List / What Students Need (one per line)</label>
+            <textarea id="input-parent-need" rows="3">${escapeHtml((pr.whatStudentsNeed || []).join("\n"))}</textarea>
           </div>
           <div class="field">
-            <label for="input-parent-help">If Your Student Needs Help</label>
-            <textarea id="input-parent-help" rows="4">${escapeHtml(pr.ifStudentNeedsHelp.join("\n"))}</textarea>
+            <label for="input-parent-home">04. Supporting Learning at Home (one per line)</label>
+            <textarea id="input-parent-home" rows="3">${escapeHtml((pr.supportAtHome || []).join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-parent-help">04. If Your Student Needs Help (one per line)</label>
+            <textarea id="input-parent-help" rows="3">${escapeHtml((pr.ifStudentNeedsHelp || []).join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-parent-conferences">06. Conferences Note</label>
+            <textarea id="input-parent-conferences" rows="2">${escapeHtml(pr.conferences || "")}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-parent-wishlist">Classroom Wish List (one item per line)</label>
+            <textarea id="input-parent-wishlist" rows="3">${escapeHtml((pr.wishList || []).join("\n"))}</textarea>
           </div>
           <div class="modal-actions">
             <span></span>
@@ -2490,6 +3036,7 @@ function bindManagePageEvents(root) {
       state.nowReadingDetail = document.getElementById("input-reading-note").value.trim();
       state.pinnedNote = document.getElementById("input-pinned").value.trim();
       state.weeklyFocus = document.getElementById("input-focus").value.trim();
+      state.dailyReminder = document.getElementById("input-daily-reminder").value.trim();
       if (pendingHomePhotoData !== null) {
         state.homePhoto = pendingHomePhotoData;
         pendingHomePhotoData = null;
@@ -2749,7 +3296,26 @@ function bindManagePageEvents(root) {
   }
 
   // 6. Parent Resources Manage
-  const formParents = document.getElementById("manage-form-parents");
+      const formGazette = document.getElementById("manage-form-gazette");
+      if (formGazette) {
+        formGazette.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          state.wordOfWeek = {
+            word: document.getElementById("input-word-term").value.trim(),
+            definition: document.getElementById("input-word-def").value.trim(),
+          };
+          state.classWins = document.getElementById("input-class-wins").value.trim();
+          await saveState(state);
+          manageSavedNotice = {
+            message: "Word of the Week & Class Wins saved.",
+            targetTab: "news",
+            targetLabel: "View Weekly News →",
+          };
+          renderAll();
+        });
+      }
+
+      const formParents = document.getElementById("manage-form-parents");
   if (formParents) {
     formParents.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2762,9 +3328,12 @@ function bindManagePageEvents(root) {
       state.parentResources = {
         ...currentPr,
         contactIntro: document.getElementById("input-parent-contact-intro").value.trim(),
+        policies: parseTextareaLines("input-parent-policies"),
         whatStudentsNeed: parseTextareaLines("input-parent-need"),
         supportAtHome: parseTextareaLines("input-parent-home"),
         ifStudentNeedsHelp: parseTextareaLines("input-parent-help"),
+        conferences: document.getElementById("input-parent-conferences").value.trim(),
+        wishList: parseTextareaLines("input-parent-wishlist"),
         helpfulLinks: [
           {
             label: "District Calendar",
@@ -3033,6 +3602,13 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", () => {
     updateViewportBadge();
     positionDesktopNavIndicator();
+    if (!calendarUserSelectedMode) {
+      const preferredMode = window.innerWidth <= 768 ? "week" : "month";
+      if (preferredMode !== calendarMode) {
+        calendarMode = preferredMode;
+        if (currentTab === "calendar") renderMain();
+      }
+    }
   });
 
   if (window.location.hash === "#manage") {
@@ -3062,8 +3638,34 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-    document.getElementById("mobile-nav").classList.toggle("is-open");
+    const mobileNav = document.getElementById("mobile-nav");
+    const isOpen = mobileNav.classList.toggle("is-open");
+    document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
 
   document.getElementById("header-manage-btn").addEventListener("click", () => goToManage());
+
+  const modalCloseBtn = document.getElementById("assignment-modal-close-btn");
+  if (modalCloseBtn) {
+    modalCloseBtn.addEventListener("click", closeAssignmentModal);
+  }
+  const modalBackdrop = document.getElementById("assignment-modal-backdrop");
+  if (modalBackdrop) {
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeAssignmentModal();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (openModalAssignmentId) {
+        closeAssignmentModal();
+      } else {
+        const mobileNav = document.getElementById("mobile-nav");
+        if (mobileNav && mobileNav.classList.contains("is-open")) {
+          mobileNav.classList.remove("is-open");
+          document.getElementById("mobile-menu-btn")?.setAttribute("aria-expanded", "false");
+        }
+      }
+    }
+  });
 });

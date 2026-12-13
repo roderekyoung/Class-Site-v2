@@ -3,27 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bernal Middle School • 8th Grade ELA/R</title>
-    <link rel="stylesheet" href="styles.css?v=20261212" />
-    <!-- Optional: Add Google Identity Services script below when deploying to a real URL -->
-    <!-- <script src="https://accounts.google.com/gsi/client" async defer></script> -->
+    <title>Bernal Middle School • 8th Grade ELAR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css?v=20261213" />
+    <script>
+      (function () {
+        var saved = localStorage.getItem("bernal_elar_theme_v1");
+        if (
+          saved === "dark" ||
+          (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)
+        ) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
   </head>
   <body>
+    <a href="#app-main" class="skip-link">Skip to content</a>
+
     <header class="site-header">
       <div class="container header-inner">
-        <a href="#home" class="brand">
-          <span class="brand-badge">ELA</span>
-          <span>Bernal • 8th Grade ELA/R</span>
+        <a href="#home" class="brand" aria-label="Mr. Young 8th Grade ELAR Home">
+          <span class="brand-badge" aria-hidden="true">MY</span>
+          <span>Mr. Young • 8th ELAR</span>
         </a>
 
-        <nav class="nav-pill" id="desktop-nav" aria-label="Primary"></nav>
+        <nav class="nav-pill" id="desktop-nav" aria-label="Main navigation"></nav>
 
         <div class="header-actions">
           <button
             type="button"
             class="btn-outline-sm"
             id="theme-toggle-btn"
-            aria-label="Toggle dark mode"
+            role="switch"
+            aria-checked="false"
+            aria-label="Dark mode"
             title="Switch light/dark theme"
           >
             🌙 Dark
@@ -31,31 +50,66 @@
           <button type="button" class="btn-outline-sm" id="header-manage-btn">
             Manage
           </button>
-          <button type="button" class="mobile-menu-toggle" id="mobile-menu-btn">
-            Menu
+          <button
+            type="button"
+            class="mobile-menu-toggle"
+            id="mobile-menu-btn"
+            aria-label="Open menu"
+            aria-expanded="false"
+          >
+            ☰
           </button>
         </div>
       </div>
 
-      <nav class="mobile-nav-drawer" id="mobile-nav" aria-label="Mobile"></nav>
+      <nav class="mobile-nav container" id="mobile-nav" aria-label="Mobile navigation"></nav>
     </header>
 
     <main class="main-content">
-      <div class="container" id="app-main"></div>
+      <div class="container" id="app-main" tabindex="-1"></div>
     </main>
+
+    <div
+      class="modal-backdrop"
+      id="assignment-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="assignment-modal-title"
+      hidden
+    >
+      <div class="modal-card assignment-detail-modal" id="assignment-modal-card">
+        <div class="modal-header">
+          <div>
+            <span class="type-pill" id="assignment-modal-type">Assignment</span>
+            <h2 class="modal-title" id="assignment-modal-title" style="margin-top: 8px;">
+              Assignment Details
+            </h2>
+          </div>
+          <button
+            type="button"
+            class="btn-outline-sm"
+            id="assignment-modal-close-btn"
+            aria-label="Close assignment details"
+          >
+            ✕ Close
+          </button>
+        </div>
+        <div id="assignment-modal-body"></div>
+      </div>
+    </div>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>Bernal Middle School • 8th Grade ELA/R</span>
-        <div class="footer-actions">
-          <span id="viewport-badge" class="section-sub"></span>
+        <span>Bernal Middle School • Northside ISD • 8th Grade ELAR</span>
+        <div class="footer-right">
+          <span class="viewport-badge" id="viewport-badge">Layout: Standard</span>
         </div>
       </div>
     </footer>
 
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script defer src="app.js?v=20261212"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script defer src="app.js?v=20261213"></script>
   </body>
 </html>
