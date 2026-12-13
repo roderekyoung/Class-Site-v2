@@ -56,7 +56,11 @@ const DEFAULT_DATA = {
   tutoring: "Tue & Thu • 7:45 – 8:20 AM",
   nowReading: "Ender's Game",
   nowReadingDetail: "Chapters 4–6 • Theme & Internal Conflict",
+  homeSubheading:
+    "Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with Mr. Young.",
   homePhoto: "",
+  newsBannerTitle: "The ELAR Weekly",
+  newsBannerSubtitle: "Weekly classroom dispatches, flyers, and updates from Room 214.",
   currentQuarter: "2nd Nine Weeks",
   pinnedNote:
     "Bring your charged Chromebook and independent reading book daily. Ch. 1–4 Reading Check is this Friday!",
@@ -419,7 +423,10 @@ async function syncStateToCloud(data) {
     tutoring: data.tutoring ?? "",
     nowReading: data.nowReading ?? "",
     nowReadingDetail: data.nowReadingDetail ?? "",
+    homeSubheading: data.homeSubheading ?? "",
     homePhoto: data.homePhoto || "",
+    newsBannerTitle: data.newsBannerTitle ?? "",
+    newsBannerSubtitle: data.newsBannerSubtitle ?? "",
     currentQuarter: data.currentQuarter || "2nd Nine Weeks",
     pinnedNote: data.pinnedNote ?? "",
     dailyReminder: data.dailyReminder ?? "",
@@ -1206,6 +1213,11 @@ function renderHome() {
     state.pinnedNote ||
     (state.reminders && state.reminders[0] ? `${state.reminders[0].label}: ${state.reminders[0].text}` : "");
 
+  const homeSubtext =
+    state.homeSubheading !== undefined
+      ? state.homeSubheading
+      : DEFAULT_DATA.homeSubheading;
+
   return `
     <section class="hero" aria-label="Classroom introduction">
       <svg class="silk" id="home-silk" viewBox="0 0 1440 760" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -1217,9 +1229,7 @@ function renderHome() {
           <h1 id="hero-title" aria-label="8th Grade English Language Arts &amp; Reading">
             8th Grade English Language Arts &amp; <span class="hl">Reading</span>
           </h1>
-          <p class="lede rise">
-            Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with ${escapeHtml(state.teacher)}.
-          </p>
+          ${homeSubtext ? `<p class="lede rise">${escapeHtml(homeSubtext)}</p>` : ""}
           <div class="btns rise">
             <button type="button" class="btn p" data-tab="assignments">
               This week's assignments →
@@ -1544,15 +1554,29 @@ function getSortedNews() {
 
 function renderNews() {
   const chronologicalNews = getSortedNews();
+  const bannerTitle =
+    state.newsBannerTitle !== undefined
+      ? state.newsBannerTitle
+      : DEFAULT_DATA.newsBannerTitle;
+  const bannerSubtitle =
+    state.newsBannerSubtitle !== undefined
+      ? state.newsBannerSubtitle
+      : DEFAULT_DATA.newsBannerSubtitle;
 
   return `
     <div class="page-shell">
-      <header class="gazette-masthead rise">
-        <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
-        <p class="page-desc" style="margin: 0 auto;">
-          Weekly classroom dispatches, flyers, and updates from ${escapeHtml(state.room || "our room")}.
-        </p>
-      </header>
+      ${
+        bannerTitle || bannerSubtitle
+          ? `<header class="gazette-masthead rise">
+              ${bannerTitle ? `<h1 class="gazette-masthead-title">${escapeHtml(bannerTitle)}</h1>` : ""}
+              ${
+                bannerSubtitle
+                  ? `<p class="page-desc" style="margin: 0 auto;">${escapeHtml(bannerSubtitle)}</p>`
+                  : ""
+              }
+            </header>`
+          : ""
+      }
 
       <div class="two-col-grid">
         ${chronologicalNews
@@ -2743,7 +2767,11 @@ function renderManage() {
     sectionHtml = `
       <form class="manage-page-grid" id="manage-form-home">
         <div class="card-panel form-grid">
-          <h2 class="tidbit-title" style="margin:0;">Reading &amp; Classroom Updates</h2>
+          <h2 class="tidbit-title" style="margin:0;">Hero &amp; Classroom Updates</h2>
+          <div class="field">
+            <label for="input-home-subheading">Home Hero Subheading (under 8th Grade ELAR)</label>
+            <textarea id="input-home-subheading" rows="2">${escapeHtml(state.homeSubheading !== undefined ? state.homeSubheading : DEFAULT_DATA.homeSubheading)}</textarea>
+          </div>
           <div class="field">
             <label for="input-now-reading">Now Reading</label>
             <input id="input-now-reading" type="text" value="${escapeHtml(state.nowReading)}" />
@@ -2939,7 +2967,33 @@ function renderManage() {
       </div>
     `;
   } else if (activeManageTab === "news") {
+    const bannerTitle =
+      state.newsBannerTitle !== undefined
+        ? state.newsBannerTitle
+        : DEFAULT_DATA.newsBannerTitle;
+    const bannerSubtitle =
+      state.newsBannerSubtitle !== undefined
+        ? state.newsBannerSubtitle
+        : DEFAULT_DATA.newsBannerSubtitle;
     sectionHtml = `
+      <form class="card-panel form-grid" id="manage-form-news-banner" style="margin-bottom: 20px;">
+        <h2 class="tidbit-title" style="margin:0;">Weekly News Banner Header</h2>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="input-news-banner-title">Banner Header Title</label>
+            <input id="input-news-banner-title" type="text" value="${escapeHtml(bannerTitle)}" placeholder="e.g., Weekly News" />
+          </div>
+          <div class="field">
+            <label for="input-news-banner-subtitle">Banner Subheading</label>
+            <input id="input-news-banner-subtitle" type="text" value="${escapeHtml(bannerSubtitle)}" placeholder="Short subheading below the banner title" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <span></span>
+          <button type="submit" class="btn-primary">Save Banner Header</button>
+        </div>
+      </form>
+
       <form class="manage-page-grid" id="manage-form-news">
         <div class="card-panel form-grid">
           <h2 class="tidbit-title" style="margin:0;">Weekly News Details</h2>
@@ -3393,6 +3447,7 @@ function bindManagePageEvents(root) {
   if (formHome) {
     formHome.addEventListener("submit", async (e) => {
       e.preventDefault();
+      state.homeSubheading = document.getElementById("input-home-subheading").value.trim();
       state.nowReading = document.getElementById("input-now-reading").value.trim();
       state.nowReadingDetail = document.getElementById("input-reading-note").value.trim();
       state.pinnedNote = document.getElementById("input-pinned").value.trim();
@@ -3659,19 +3714,16 @@ function bindManagePageEvents(root) {
     });
   }
 
-  // 6. Parent Resources Manage
-      const formGazette = document.getElementById("manage-form-gazette");
-      if (formGazette) {
-        formGazette.addEventListener("submit", async (e) => {
+  // 6. Weekly News Banner & Parent Resources Manage
+      const formNewsBanner = document.getElementById("manage-form-news-banner");
+      if (formNewsBanner) {
+        formNewsBanner.addEventListener("submit", async (e) => {
           e.preventDefault();
-          state.wordOfWeek = {
-            word: document.getElementById("input-word-term").value.trim(),
-            definition: document.getElementById("input-word-def").value.trim(),
-          };
-          state.classWins = document.getElementById("input-class-wins").value.trim();
+          state.newsBannerTitle = document.getElementById("input-news-banner-title").value.trim();
+          state.newsBannerSubtitle = document.getElementById("input-news-banner-subtitle").value.trim();
           await saveState(state);
           manageSavedNotice = {
-            message: "Word of the Week & Class Wins saved.",
+            message: "Weekly News banner header saved.",
             targetTab: "news",
             targetLabel: "View Weekly News →",
           };
