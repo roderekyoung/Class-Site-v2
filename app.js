@@ -1439,49 +1439,49 @@ function renderAbout() {
         </div>
 
         <div class="intro-card mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <div class="status-label">Nice to Meet You</div>
           <h2 class="teacher-about-title">Welcome to 8th Grade ELAR with ${escapeHtml(state.teacher)}</h2>
           <p class="teacher-about-body">
             ${escapeHtml(p.aboutMe || "Welcome to our classroom! I'm excited to read, write, and grow together with every student this year.")}
           </p>
+          <div class="accent-bar" aria-hidden="true"></div>
         </div>
       </section>
 
       <section class="meet-grid">
         <article class="mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">01 • About Me</span>
           <h2 class="tidbit-title">A Little About ${escapeHtml(state.teacher)}</h2>
           <p class="tidbit-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
+          <div class="accent-bar" aria-hidden="true"></div>
         </article>
 
         <article class="mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">02 • Education</span>
           <h2 class="tidbit-title">Background &amp; Credentials</h2>
           ${renderBulletOrEmpty(p.education)}
+          <div class="accent-bar" aria-hidden="true"></div>
         </article>
 
         <article class="mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">03 • How I Teach</span>
           <h2 class="tidbit-title">Teaching Methods</h2>
           ${renderBulletOrEmpty(p.teachingMethods)}
+          <div class="accent-bar" aria-hidden="true"></div>
         </article>
 
         <article class="mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">04 • What to Expect</span>
           <h2 class="tidbit-title">Inside Our Classroom</h2>
           ${renderBulletOrEmpty(p.whatToExpect)}
+          <div class="accent-bar" aria-hidden="true"></div>
         </article>
 
         <article class="mcard wide rise">
-          <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">05 • A Few Fun Facts</span>
           <h2 class="tidbit-title">Beyond the Gradebook</h2>
           ${renderBulletOrEmpty(p.funFacts)}
+          <div class="accent-bar" aria-hidden="true"></div>
         </article>
       </section>
     </div>
