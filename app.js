@@ -414,6 +414,10 @@ async function syncCollection(colName, items, idFn) {
 
 async function syncStateToCloud(data) {
   if (!isCloudEnabled()) return;
+  const activeEmail = (fbAuth?.currentUser?.email || "").trim().toLowerCase();
+  if (!activeEmail || !getAuthorizedEmails().includes(activeEmail)) {
+    throw new Error("Unauthorized Google account");
+  }
   const configPayload = stripUndefined({
     school: data.school ?? "",
     room: data.room ?? "",
@@ -3899,6 +3903,26 @@ function compressImageFile(file) {
 
 let isHandlingPopupSignIn = false;
 
+async function verifyAuthorizedCloudUser(user) {
+  const email = (user?.email || "").trim().toLowerCase();
+  if (!email) throw new Error("Missing Google account email");
+  const accessRef = fbDb.collection("admin").doc("access");
+  const accessSnap = await accessRef.get();
+  if (accessSnap.exists) {
+    const allowed = (accessSnap.data()?.authorizedEmails || [])
+      .map((e) => String(e).trim().toLowerCase())
+      .filter(Boolean);
+    if (!allowed.includes(email)) {
+      throw new Error("Account is not in authorizedEmails allowlist");
+    }
+    state.authorizedEmails = allowed;
+  } else {
+    await accessRef.set({ authorizedEmails: [email] });
+    state.authorizedEmails = [email];
+  }
+  return email;
+}
+
 async function handleGoogleSignIn() {
   if (isCloudEnabled()) {
     isHandlingPopupSignIn = true;
@@ -3909,13 +3933,9 @@ async function handleGoogleSignIn() {
       const user = cred.user;
       const email = (user?.email || "").trim().toLowerCase();
 
-      // Verify authorization via Firestore Security Rules
+      // Verify both Firestore Security Rules and the authorizedEmails allowlist
       try {
-        const accessRef = fbDb.collection("admin").doc("access");
-        const accessSnap = await accessRef.get();
-        if (!accessSnap.exists) {
-          await accessRef.set({ authorizedEmails: [email] });
-        }
+        await verifyAuthorizedCloudUser(user);
         const siteSnap = await fbDb.collection("site").doc("config").get();
         if (!siteSnap.exists) {
           state.authorizedEmails = [email];
@@ -3965,6 +3985,10 @@ async function handleGoogleSignIn() {
 function initFirebase() {
   if (!window.firebase || window.location.protocol === "file:") return;
   try {
+    if (teacherSession && teacherSession.mode !== "firebase") {
+      teacherSession = null;
+      saveSession(null);
+    }
     fbApp = window.firebase.apps?.length
       ? window.firebase.app()
       : window.firebase.initializeApp(FIREBASE_CONFIG);
@@ -3986,17 +4010,25 @@ function initFirebase() {
         return;
       }
       try {
-        await fbDb.collection("admin").doc("access").get();
+        const email = await verifyAuthorizedCloudUser(user);
         await loadCloudAdminData();
+        authDeniedMessage = "";
         teacherSession = {
           name: user.displayName || state.teacher,
-          email: (user.email || "").toLowerCase(),
+          email,
           mode: "firebase",
         };
         saveSession(teacherSession);
         renderAll();
       } catch {
-        // Not authorized; handled by sign-in flow
+        const deniedEmail = (user?.email || "").trim().toLowerCase();
+        await fbAuth.signOut();
+        teacherSession = null;
+        saveSession(null);
+        if (deniedEmail) {
+          authDeniedMessage = `Access denied for "${deniedEmail}". Only authorized email accounts can open Manage.`;
+        }
+        renderAll();
       }
     });
   } catch (err) {
