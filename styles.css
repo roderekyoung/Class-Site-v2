@@ -2919,6 +2919,20 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
   color: var(--muted);
 }
 
+.cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.cat-dot.cat-classwork { background: #2563eb; box-shadow: 0 0 8px rgba(37, 99, 235, 0.55); }
+.cat-dot.cat-homework { background: #eab308; box-shadow: 0 0 8px rgba(234, 179, 8, 0.55); }
+.cat-dot.cat-quiz { background: #f97316; box-shadow: 0 0 8px rgba(249, 115, 22, 0.55); }
+.cat-dot.cat-test { background: #dc2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.55); }
+.cat-dot.cat-project { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.55); }
+
 .type-pill {
   display: inline-flex;
   align-items: center;
@@ -2927,60 +2941,63 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
-  border: 1px solid rgba(197, 179, 88, 0.35);
-  background: rgba(197, 179, 88, 0.14);
-  color: var(--gold2);
+  border: 1px solid transparent;
   white-space: nowrap;
 }
 
 .type-pill.type-classwork {
-  background: rgba(197, 179, 88, 0.16);
-  color: var(--gold2);
-  border-color: rgba(197, 179, 88, 0.4);
+  background: rgba(37, 99, 235, 0.18);
+  color: #93c5fd;
+  border-color: rgba(37, 99, 235, 0.38);
 }
 
 .type-pill.type-homework {
-  background: rgba(96, 165, 250, 0.15);
-  color: #7bb6ff;
-  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde68a;
+  border-color: rgba(234, 179, 8, 0.4);
 }
 
 .type-pill.type-quiz {
-  background: rgba(52, 211, 153, 0.15);
-  color: #5ee6b5;
-  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(249, 115, 22, 0.18);
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.4);
 }
 
 .type-pill.type-test {
-  background: rgba(248, 113, 113, 0.16);
-  color: #fda4a4;
-  border-color: rgba(248, 113, 113, 0.38);
+  background: rgba(220, 38, 38, 0.19);
+  color: #fca5a5;
+  border-color: rgba(220, 38, 38, 0.4);
 }
 
 .type-pill.type-project {
-  background: rgba(192, 132, 252, 0.16);
-  color: #d8b4fe;
-  border-color: rgba(192, 132, 252, 0.38);
+  background: rgba(22, 163, 74, 0.18);
+  color: #86efac;
+  border-color: rgba(22, 163, 74, 0.4);
 }
 
 [data-theme="light"] .type-pill.type-classwork {
-  color: #755b14;
+  background: #dbeafe;
+  color: #1e40af;
 }
 
 [data-theme="light"] .type-pill.type-homework {
-  color: #1d4ed8;
+  background: #fef3c7;
+  color: #854d0e;
 }
 
 [data-theme="light"] .type-pill.type-quiz {
-  color: #047857;
+  background: #ffedd5;
+  color: #c2410c;
 }
 
 [data-theme="light"] .type-pill.type-test {
+  background: #fee2e2;
   color: #b91c1c;
 }
 
 [data-theme="light"] .type-pill.type-project {
-  color: #6d28d9;
+  background: #dcfce7;
+  color: #15803d;
 }
 
 .parents-editorial-layout {

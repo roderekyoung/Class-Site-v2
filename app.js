@@ -1405,7 +1405,7 @@ function renderAssignments() {
               class="f ${assignmentCategory === category ? "on" : ""}"
               data-category="${category}"
             >
-              ${category !== "All" ? `<span class="dot dot-${slug}" aria-hidden="true"></span>` : ""}
+              ${category !== "All" ? `<span class="cat-dot cat-${slug}" aria-hidden="true"></span>` : ""}
               <span>${category}</span>
             </button>
           `;
