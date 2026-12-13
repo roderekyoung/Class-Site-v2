@@ -1548,11 +1548,6 @@ function renderNews() {
   return `
     <div class="page-shell">
       <header class="gazette-masthead rise">
-        <div class="gazette-meta-bar">
-          <span>${escapeHtml(state.school)} • 8th Grade ELAR</span>
-          <span>${escapeHtml(state.currentQuarter || activeQuarter)}</span>
-          <span>Edited by ${escapeHtml(state.teacher)}</span>
-        </div>
         <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
         <p class="page-desc" style="margin: 0 auto;">
           Weekly classroom dispatches, flyers, and updates from ${escapeHtml(state.room || "our room")}.
