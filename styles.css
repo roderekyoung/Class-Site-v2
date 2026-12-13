@@ -1381,10 +1381,9 @@ html.theme-fade * {
   transition: width 0.45s var(--ease);
 }
 
-.mcard p + .accent-bar,
-.mcard ul + .accent-bar,
-.mcard div + .accent-bar {
-  margin-top: 18px;
+.mcard p:has(+ .accent-bar),
+.mcard ul:has(+ .accent-bar) {
+  margin-bottom: 20px;
 }
 
 .mcard:hover .accent-bar {
