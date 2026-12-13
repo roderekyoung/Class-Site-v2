@@ -1,0 +1,2938 @@
+const STORAGE_KEY = "bernal_elar_demo_v7";
+const THEME_KEY = "bernal_elar_theme";
+const AUTH_KEY = "bernal_elar_teacher_session";
+
+const NINE_WEEKS = [
+  "1st Nine Weeks",
+  "2nd Nine Weeks",
+  "3rd Nine Weeks",
+  "4th Nine Weeks",
+];
+
+const ASSIGNMENT_CATEGORIES = [
+  "All",
+  "Classwork",
+  "Homework",
+  "Quiz",
+  "Test",
+  "Project",
+];
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDj3sJmOpZpp7hjBFYkAGTHqDlbIaWK-As",
+  authDomain: "class-site-v2.firebaseapp.com",
+  projectId: "class-site-v2",
+  storageBucket: "class-site-v2.firebasestorage.app",
+  messagingSenderId: "610905343892",
+  appId: "1:610905343892:web:c01cd17b46071f4502f181",
+  measurementId: "G-X25LXQB2F9",
+};
+
+let fbApp = null;
+let fbAuth = null;
+let fbDb = null;
+const cloudSyncedIds = {
+  assignments: new Set(),
+  news: new Set(),
+  events: new Set(),
+};
+
+function isCloudEnabled() {
+  return Boolean(
+    fbDb &&
+      fbAuth &&
+      window.location.protocol !== "file:"
+  );
+}
+
+const DEFAULT_DATA = {
+  authorizedEmails: ["young.elar@bernalms.edu"],
+  auditLog: [],
+  school: "Bernal Middle School",
+  room: "Room 214",
+  teacher: "Mr. Young",
+  email: "young.elar@bernalms.edu",
+  conference: "3rd Period (10:15 – 11:00 AM)",
+  tutoring: "Tue & Thu • 7:45 – 8:20 AM",
+  nowReading: "Ender's Game",
+  nowReadingDetail: "Chapters 4–6 • Theme & Internal Conflict",
+  homePhoto: "",
+  currentQuarter: "2nd Nine Weeks",
+  pinnedNote:
+    "Bring your charged Chromebook and independent reading book daily. Ch. 1–4 Reading Check is this Friday!",
+  weeklyFocus:
+    "Analyzing how dialogue and tough choices reveal character motivation in Ender's Game, plus writing text-evidence paragraphs.",
+  wordOfWeek: {
+    word: "Resilience",
+    definition: "Recovering quickly from setbacks or adapting under pressure.",
+  },
+  reminders: [
+    { label: "Thursday", text: "Library book check-out & renewal" },
+    { label: "Daily", text: "15 minutes of independent reading" },
+    { label: "Supplies", text: "Charged Chromebook + ELAR spiral" },
+  ],
+  teacherProfile: {
+    photo: "",
+    aboutMe:
+      "Welcome to 8th Grade ELAR! I'm Mr. Young, and I believe every student can grow into a confident reader and clear, expressive writer when given great stories, practical tools, and an encouraging classroom community.",
+    education: [
+      "B.A. in English Language Arts & Literature",
+      "Texas Certified Educator — ELAR (Grades 4–8)",
+      "Ongoing training in Adolescent Literacy & Writing Workshop",
+    ],
+    teachingMethods: [
+      "Interactive reading & annotation strategies students can apply to any text",
+      "Small-group discussions and Socratic seminars where every voice counts",
+      "Step-by-step writing feedback (Claim–Evidence–Reasoning & revision conferences)",
+    ],
+    whatToExpect: [
+      "15 minutes of daily independent reading to build stamina and enjoyment",
+      "Clear assignment breakdowns with examples and rubrics posted online",
+      "High expectations paired with consistent support, retakes, and morning tutoring",
+    ],
+    funFacts: [
+      "Favorite class novel to teach: Ender's Game",
+      "Always has a coffee mug nearby and a stack of new book recommendations",
+      "Loves sci-fi, audiobooks on long drives, and cheering on Bernal students",
+    ],
+    contactNote:
+      "Email is the fastest way to reach me during the school day. I reply within 24 school hours—and students are always welcome to drop by morning tutoring without an appointment.",
+  },
+  parentResources: {
+    subtitle: "How to reach me, stay up to date, and support your student's learning.",
+    contactIntro:
+      "Please feel free to reach out anytime with questions, concerns, or anything that could help me better support your student.",
+    whatStudentsNeed: [
+      "Charged Chromebook and charger every day",
+      "ELAR spiral notebook, folder, and pen/pencil",
+      "Independent reading book (brought daily)",
+      "Check the class platform & Assignments tab regularly for missing work",
+    ],
+    supportAtHome: [
+      "Ask what the class is currently reading or learning in ELAR",
+      "Encourage a regular, quiet time and place for homework and reading",
+      "Check the class platform together to track upcoming due dates",
+      "Support with guiding questions, while letting students do their own thinking and writing",
+    ],
+    ifStudentNeedsHelp: [
+      "Speak directly with Mr. Young in class or send a quick message",
+      "Check the class platform and this site's Assignments tab for directions and examples",
+      "Ask about missing work, retakes, and make-up opportunities right away",
+      "Stop by morning tutoring (no appointment needed)",
+    ],
+    helpfulLinks: [
+      { label: "District Calendar", note: "Add district link", url: "" },
+      { label: "Student / Parent Portal", note: "Add portal link", url: "" },
+      { label: "Class Platform (e.g., Google Classroom / Canvas)", note: "Add platform link", url: "" },
+      { label: "Bernal Library Resources", note: "Add library link", url: "" },
+      { label: "School Contact Information", note: "Add school contact link", url: "" },
+    ],
+  },
+  quarterOverviews: {
+    "1st Nine Weeks": {
+      title: "Narrative Writing & Story Elements",
+      summary:
+        "Students analyze plot structure, point of view, and conflict in short fiction, then craft a polished personal narrative with dialogue and sensory detail.",
+    },
+    "2nd Nine Weeks": {
+      title: "Literary Analysis & Ender's Game",
+      summary:
+        "We are reading Ender's Game while practicing close reading, theme tracking, and Claim–Evidence–Reasoning (CER) paragraphs backed by text evidence.",
+    },
+    "3rd Nine Weeks": {
+      title: "Argumentative Reading & Persuasive Speaking",
+      summary:
+        "Students evaluate claims, logical reasoning, and counterarguments across nonfiction articles before presenting a researched persuasive speech.",
+    },
+    "4th Nine Weeks": {
+      title: "Poetry, Synthesis & Book Clubs",
+      summary:
+        "We wrap up 8th grade by exploring poetic devices, comparing themes across genres, and collaborating in student-led book clubs.",
+    },
+  },
+  assignments: [
+    {
+      id: "a1-1",
+      title: "Personal Narrative Brainstorm & Outline",
+      quarter: "1st Nine Weeks",
+      category: "Classwork",
+      dueDate: "2026-09-04",
+      points: 100,
+      status: "completed",
+      what: "Graphic organizer mapping out setting, conflict, and turning point.",
+      required: "Completed outline chart in ELAR spiral.",
+      example: "Focus on one small moment instead of a whole summer.",
+    },
+    {
+      id: "a1-2",
+      title: "Plot & Conflict Quick Check",
+      quarter: "1st Nine Weeks",
+      category: "Quiz",
+      dueDate: "2026-09-18",
+      points: 50,
+      status: "completed",
+      what: "10-question check over plot elements and point of view.",
+      required: "Completed study guide notes.",
+      example: "Identify internal vs. external conflict with text proof.",
+    },
+    {
+      id: "a1-3",
+      title: "Personal Narrative Final Draft",
+      quarter: "1st Nine Weeks",
+      category: "Project",
+      dueDate: "2026-10-02",
+      points: 100,
+      status: "completed",
+      what: "Polished 2-page personal narrative with sensory details and dialogue.",
+      required: "Rough draft, peer review notes, and final typed copy.",
+      example: "Check the dialogue punctuation anchor chart before submitting.",
+    },
+    {
+      id: "a2-1",
+      title: "Weekly Reading Log #12",
+      quarter: "2nd Nine Weeks",
+      category: "Homework",
+      dueDate: "2026-12-14",
+      points: 25,
+      status: "completed",
+      what: "Track 60 total minutes of independent reading outside class.",
+      required: "Book title, pages read, and a 2-sentence reflection.",
+      example: "Logged in Google Classroom under Week 15.",
+    },
+    {
+      id: "a2-2",
+      title: "Ender's Game Ch. 1–4 Annotation Check",
+      quarter: "2nd Nine Weeks",
+      category: "Classwork",
+      dueDate: "2026-12-16",
+      points: 100,
+      status: "upcoming",
+      what: "In-class check of sticky-note annotations and character traits.",
+      required: "At least 2 annotations per chapter.",
+      example: "Mark moments where Ender faces unfair expectations.",
+    },
+    {
+      id: "a2-3",
+      title: "Ender's Game Ch. 1–4 Reading Check",
+      quarter: "2nd Nine Weeks",
+      category: "Quiz",
+      dueDate: "2026-12-18",
+      points: 50,
+      status: "upcoming",
+      what: "Short 8-question comprehension & theme quiz in class.",
+      required: "Completed Ch. 1–4 sticky-note annotations.",
+      example: "Explain one way Ender adapts to Battle School pressure using text evidence.",
+    },
+    {
+      id: "a2-4",
+      title: "CER Paragraph: Character Motivation",
+      quarter: "2nd Nine Weeks",
+      category: "Homework",
+      dueDate: "2026-12-22",
+      points: 50,
+      status: "upcoming",
+      what: "One Claim-Evidence-Reasoning paragraph on Ender's decision in Ch. 5.",
+      required: "1 strong claim, 1 cited quote, 2–3 sentences of reasoning.",
+      example: "Example starter: 'Ender hides his frustration because...'",
+    },
+    {
+      id: "a2-5",
+      title: "Mid-Novel Literary Analysis Test",
+      quarter: "2nd Nine Weeks",
+      category: "Test",
+      dueDate: "2027-01-08",
+      points: 100,
+      status: "upcoming",
+      what: "Unit test covering theme, inference, and text evidence in Ch. 1–7.",
+      required: "Review guide + vocabulary list.",
+      example: "Includes 12 multiple-choice questions and 1 short constructed response.",
+    },
+    {
+      id: "a3-1",
+      title: "Argumentative Claim & Counterclaim Practice",
+      quarter: "3rd Nine Weeks",
+      category: "Classwork",
+      dueDate: "2027-01-22",
+      points: 100,
+      status: "upcoming",
+      what: "Partner workshop identifying strong claims and logical rebuttals.",
+      required: "Annotated mentor article.",
+      example: "Explain why a counterclaim makes your essay stronger.",
+    },
+    {
+      id: "a3-2",
+      title: "Persuasive Speech & Slide Deck",
+      quarter: "3rd Nine Weeks",
+      category: "Project",
+      dueDate: "2027-02-19",
+      points: 100,
+      status: "upcoming",
+      what: "3-minute persuasive presentation supported by two credible sources.",
+      required: "Outline, works cited slide, and rubric checklist.",
+      example: "Pick a community or school topic you genuinely care about.",
+    },
+    {
+      id: "a4-1",
+      title: "Poetry & Figurative Language Check",
+      quarter: "4th Nine Weeks",
+      category: "Quiz",
+      dueDate: "2027-04-02",
+      points: 50,
+      status: "upcoming",
+      what: "Analyze tone, metaphor, and sound devices across two short poems.",
+      required: "TP-CASTT notes from class.",
+      example: "Focus on how imagery shifts from stanza 1 to stanza 3.",
+    },
+    {
+      id: "a4-2",
+      title: "End-of-Year Book Club Showcase",
+      quarter: "4th Nine Weeks",
+      category: "Project",
+      dueDate: "2027-05-14",
+      points: 100,
+      status: "upcoming",
+      what: "Small-group multimedia book trailer and theme reflection.",
+      required: "Group storyboard + individual reflection paragraph.",
+      example: "Highlight the central theme without spoiling the ending.",
+    },
+  ],
+  news: [
+    {
+      id: "n1",
+      date: "This Week",
+      title: "Diving Deeper into Ender's Game",
+      body: "Students finished Chapters 1–3 and had awesome Socratic discussions about leadership vs. empathy. This week we move into Battle School (Ch. 4–6).",
+      photo: "",
+      photoCaption: "",
+    },
+    {
+      id: "n2",
+      date: "Class Wins",
+      title: "Independent Reading Streak",
+      body: "88% of students hit their weekly reading target last week! Ask your student what book they're reading next.",
+      photo: "",
+      photoCaption: "",
+    },
+  ],
+  events: [
+    { id: "e1", date: "2026-12-15", title: "Morning Tutoring (7:45 AM)", kind: "event" },
+    { id: "e2", date: "2026-12-17", title: "Library Day & Book Swap", kind: "event" },
+    { id: "e3", date: "2026-12-23", title: "Winter Break — No School", kind: "noschool" },
+    { id: "e4", date: "2026-12-24", title: "Winter Break — No School", kind: "noschool" },
+    { id: "e5", date: "2026-12-25", title: "Winter Break — No School", kind: "noschool" },
+    { id: "e6", date: "2027-01-04", title: "Staff Prep — No School", kind: "noschool" },
+    { id: "e7", date: "2027-01-05", title: "3rd Nine Weeks Begins", kind: "deadline" },
+  ],
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_DATA);
+    return { ...structuredClone(DEFAULT_DATA), ...JSON.parse(raw) };
+  } catch {
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+
+function saveState(data, skipCloudSync = false) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  if (!skipCloudSync && isCloudEnabled() && teacherSession && teacherSession.mode === "firebase") {
+    syncStateToCloud(data).catch((err) => {
+      console.error("Cloud sync failed:", err);
+    });
+  }
+}
+
+async function syncCollection(colName, items, idFn) {
+  const colRef = fbDb.collection(colName);
+  const currentIds = new Set();
+  const batch = fbDb.batch();
+
+  items.forEach((item, index) => {
+    const docId = String(idFn(item, index));
+    currentIds.add(docId);
+    batch.set(colRef.doc(docId), { ...item, id: docId, sortIndex: index });
+  });
+
+  cloudSyncedIds[colName].forEach((prevId) => {
+    if (!currentIds.has(prevId)) {
+      batch.delete(colRef.doc(prevId));
+    }
+  });
+
+  await batch.commit();
+  cloudSyncedIds[colName] = currentIds;
+}
+
+async function syncStateToCloud(data) {
+  if (!isCloudEnabled()) return;
+  const configPayload = {
+    school: data.school,
+    room: data.room,
+    teacher: data.teacher,
+    email: data.email,
+    conference: data.conference,
+    tutoring: data.tutoring,
+    nowReading: data.nowReading,
+    nowReadingDetail: data.nowReadingDetail,
+    homePhoto: data.homePhoto || "",
+    currentQuarter: data.currentQuarter || "2nd Nine Weeks",
+    pinnedNote: data.pinnedNote,
+    weeklyFocus: data.weeklyFocus,
+    wordOfWeek: data.wordOfWeek,
+    reminders: data.reminders,
+    teacherProfile: data.teacherProfile,
+    parentResources: data.parentResources,
+    quarterOverviews: data.quarterOverviews,
+  };
+
+  await fbDb.collection("site").doc("config").set(configPayload);
+  await fbDb
+    .collection("admin")
+    .doc("access")
+    .set({
+      authorizedEmails: (data.authorizedEmails || DEFAULT_DATA.authorizedEmails).map((e) =>
+        e.trim().toLowerCase()
+      ),
+    });
+
+  await syncCollection("assignments", data.assignments || [], (a) => a.id);
+  await syncCollection("news", data.news || [], (n, idx) => n.id || `news-${idx}`);
+  await syncCollection("events", data.events || [], (ev, idx) => ev.id || `ev-${idx}`);
+}
+
+async function loadCloudPublicData() {
+  if (!isCloudEnabled()) return;
+  try {
+    const [configSnap, assignSnap, newsSnap, eventsSnap] = await Promise.all([
+      fbDb.collection("site").doc("config").get(),
+      fbDb.collection("assignments").get(),
+      fbDb.collection("news").get(),
+      fbDb.collection("events").get(),
+    ]);
+
+    if (configSnap.exists) {
+      const cfg = configSnap.data();
+      state = {
+        ...state,
+        ...cfg,
+        assignments: assignSnap.docs
+          .map((d) => d.data())
+          .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0)),
+        news: newsSnap.docs
+          .map((d) => d.data())
+          .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0)),
+        events: eventsSnap.docs
+          .map((d) => d.data())
+          .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0)),
+      };
+      cloudSyncedIds.assignments = new Set(assignSnap.docs.map((d) => d.id));
+      cloudSyncedIds.news = new Set(newsSnap.docs.map((d) => d.id));
+      cloudSyncedIds.events = new Set(eventsSnap.docs.map((d) => d.id));
+      activeQuarter = state.currentQuarter || activeQuarter;
+      saveState(state, true);
+      renderAll();
+    }
+  } catch (err) {
+    console.warn("Could not load Firestore public data:", err);
+  }
+}
+
+async function loadCloudAdminData() {
+  if (!isCloudEnabled()) return;
+  const [accessSnap, auditSnap] = await Promise.all([
+    fbDb.collection("admin").doc("access").get(),
+    fbDb.collection("auditLog").orderBy("createdAtMs", "desc").limit(100).get(),
+  ]);
+  if (accessSnap.exists && Array.isArray(accessSnap.data().authorizedEmails)) {
+    state.authorizedEmails = accessSnap.data().authorizedEmails;
+  }
+  state.auditLog = auditSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  saveState(state, true);
+}
+
+async function writeCloudAuditEntry(email, name, status, detail) {
+  if (!isCloudEnabled()) return;
+  try {
+    await fbDb.collection("auditLog").add({
+      email: (email || "").trim().toLowerCase(),
+      name: name || "",
+      status,
+      detail: detail || "",
+      timestamp: new Date().toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+      createdAtMs: Date.now(),
+    });
+  } catch (err) {
+    console.warn("Audit log write skipped:", err);
+  }
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session) {
+  if (session) localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  else localStorage.removeItem(AUTH_KEY);
+}
+
+let state = loadState();
+let teacherSession = loadSession();
+let currentTab = "home";
+let previousTab = "home";
+let activeQuarter = state.currentQuarter || "2nd Nine Weeks";
+let assignmentCategory = "All";
+let expandedAssignmentId = null;
+let activeManageTab = "home";
+let manageSavedNotice = null;
+let authDeniedMessage = "";
+let pendingTransitionDir = null; // "left" | "right" | null
+let pendingHomePhotoData = null;
+
+const TAB_ORDER = ["home", "about", "assignments", "news", "calendar", "parents", "manage"];
+let pendingTeacherPhotoData = null;
+let pendingNewsPhotoData = "";
+let pendingBlankCopyData = "";
+let pendingBlankCopyName = "";
+
+const TODAY_DATE = new Date();
+let calendarMode = "month"; // "month" | "biweekly"
+let calendarCursor = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), 1);
+let biweeklyStart = getSundayOfWeek(TODAY_DATE);
+let selectedCalendarDate = toIsoDate(TODAY_DATE);
+
+function toIsoDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getSundayOfWeek(d) {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  copy.setDate(copy.getDate() - copy.getDay());
+  return copy;
+}
+
+function formatDueDate(isoDate) {
+  if (!isoDate) return "TBD";
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (Number.isNaN(dateObj.getTime())) return isoDate;
+  return dateObj.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function sortChronologically(list) {
+  return [...list].sort((a, b) =>
+    (a.dueDate || "9999-12-31").localeCompare(b.dueDate || "9999-12-31")
+  );
+}
+
+const NAV_ITEMS = [
+  { id: "home", label: "Home" },
+  { id: "about", label: "Meet Your Teacher" },
+  { id: "assignments", label: "Assignments" },
+  { id: "news", label: "Weekly News" },
+  { id: "calendar", label: "Calendar" },
+  { id: "parents", label: "Parent Resources" },
+];
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem(THEME_KEY, next);
+  const btn = document.getElementById("theme-toggle-btn");
+  if (btn) {
+    btn.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+  }
+}
+
+function updateViewportBadge() {
+  const badge = document.getElementById("viewport-badge");
+  if (!badge) return;
+  const ratio = window.innerWidth / Math.max(window.innerHeight, 1);
+  const mode =
+    window.innerWidth >= 1680 || (ratio >= 1.9 && window.innerWidth >= 1400)
+      ? "21:9 Ultrawide"
+      : "Standard / 16:9";
+  badge.textContent = `Layout: ${mode}`;
+}
+
+function renderManageButtons() {
+  const headerBtn = document.getElementById("header-manage-btn");
+  if (!headerBtn) return;
+  headerBtn.textContent = "Manage";
+  headerBtn.style.borderColor = currentTab === "manage" ? "var(--ink)" : "";
+}
+
+function navigateToTab(nextTab) {
+  if (!nextTab || nextTab === currentTab) return;
+  const oldIdx = TAB_ORDER.indexOf(currentTab);
+  const newIdx = TAB_ORDER.indexOf(nextTab);
+  pendingTransitionDir = newIdx >= oldIdx ? "right" : "left";
+  currentTab = nextTab;
+  document.getElementById("mobile-nav").classList.remove("is-open");
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function positionDesktopNavIndicator() {
+  const desktopNav = document.getElementById("desktop-nav");
+  if (!desktopNav) return;
+  const indicator = desktopNav.querySelector(".nav-pill-indicator");
+  const activeBtn = desktopNav.querySelector(".nav-btn.is-active");
+  if (!indicator) return;
+  if (!activeBtn || desktopNav.offsetParent === null) {
+    indicator.style.opacity = "0";
+    return;
+  }
+  indicator.style.opacity = "1";
+  indicator.style.width = `${activeBtn.offsetWidth}px`;
+  indicator.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+}
+
+function renderNav() {
+  const desktopNav = document.getElementById("desktop-nav");
+  const mobileNav = document.getElementById("mobile-nav");
+
+  if (!desktopNav.querySelector(".nav-btn")) {
+    const desktopHtml =
+      `<span class="nav-pill-indicator" aria-hidden="true"></span>` +
+      NAV_ITEMS.map(
+        (item) => `
+          <button type="button" class="nav-btn" data-tab="${item.id}">
+            ${item.label}
+          </button>
+        `
+      ).join("");
+    desktopNav.innerHTML = desktopHtml;
+
+    mobileNav.innerHTML = NAV_ITEMS.map(
+      (item) => `
+        <button type="button" class="nav-btn" data-tab="${item.id}">
+          ${item.label}
+        </button>
+      `
+    ).join("");
+
+    [desktopNav, mobileNav].forEach((navEl) => {
+      navEl.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => navigateToTab(btn.dataset.tab));
+      });
+    });
+  }
+
+  [desktopNav, mobileNav].forEach((navEl) => {
+    navEl.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.tab === currentTab);
+    });
+  });
+
+  requestAnimationFrame(positionDesktopNavIndicator);
+}
+
+function renderHome() {
+  const orderedUpcoming = sortChronologically(
+    state.assignments.filter((a) => a.status === "upcoming")
+  );
+  const nextAssignment = orderedUpcoming[0] || sortChronologically(state.assignments)[0];
+  const upcomingList = orderedUpcoming.slice(0, 3);
+
+  return `
+    <section class="hero-grid">
+      <div>
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span>${escapeHtml(state.school)} • ${escapeHtml(state.room)}</span>
+        </div>
+        <h1 class="hero-title">
+          8th Grade <span class="accent">English Language Arts &amp; Reading</span>
+        </h1>
+        <p class="hero-lead">
+          Your quick hub for what we're reading, what's due this week, and how to stay on track in ${escapeHtml(state.teacher)}'s class.
+        </p>
+        <div class="hero-cta-row">
+          <button type="button" class="btn-primary" data-tab="assignments">
+            This week's assignments →
+          </button>
+          <button type="button" class="btn-secondary" data-tab="about">
+            Meet Your Teacher
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-board">
+        <div class="teacher-photo-box" title="Homepage photo">
+          ${
+            state.homePhoto
+              ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
+              : `<div class="photo-placeholder-icon">MY</div>
+                 <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+                 <div class="photo-placeholder-sub">Add your photo here</div>`
+          }
+        </div>
+
+        <div class="status-stack">
+          <div class="status-tile" data-tab="assignments" role="button" tabindex="0">
+            <div class="status-label">Next Up</div>
+            <div class="status-main">
+              ${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}
+            </div>
+            <div class="status-sub">
+              ${
+                nextAssignment
+                  ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for requirements`
+                  : "No upcoming assignments posted"
+              }
+            </div>
+          </div>
+
+          <div class="status-tile" data-tab="news" role="button" tabindex="0">
+            <div class="status-label">Now Reading</div>
+            <div class="status-main">${escapeHtml(state.nowReading)}</div>
+            <div class="status-sub">${escapeHtml(state.nowReadingDetail)}</div>
+          </div>
+        </div>
+
+        <div class="status-tile agenda-tile" data-tab="calendar" role="button" tabindex="0">
+          <div>
+            <div class="status-label">In Room 214 Today</div>
+            <div class="status-main">Read • Discuss • Write</div>
+            <div class="status-sub">
+              15-min independent reading + text-evidence practice on ${escapeHtml(state.nowReading)}.
+            </div>
+          </div>
+          <div class="status-sub" style="margin-top: 12px; color: var(--gold-soft); font-weight: 600;">
+            Tutoring: ${escapeHtml(state.tutoring)} →
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pinned-banner">
+      <div class="pinned-left">
+        <div class="pinned-icon" aria-hidden="true">📌</div>
+        <div>
+          <div class="pinned-kicker">Pinned Classroom Note</div>
+          <div class="pinned-text">${escapeHtml(state.pinnedNote)}</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header-row">
+        <h2 class="section-heading">At-a-Glance Classroom Tidbits</h2>
+        <span class="section-sub">Updated for this week • Use the top tabs for full pages</span>
+      </div>
+
+      <div class="tidbits-grid">
+        <article class="tidbit-card">
+          <div>
+            <span class="tidbit-tag">This Week's Focus</span>
+            <h3 class="tidbit-title">What We're Learning</h3>
+            <p class="tidbit-body">${escapeHtml(state.weeklyFocus)}</p>
+            <div class="word-pill">
+              <strong>Word of the Week:</strong> ${escapeHtml(state.wordOfWeek.word)} — ${escapeHtml(state.wordOfWeek.definition)}
+            </div>
+          </div>
+          <button type="button" class="card-link-btn" data-tab="news">
+            Read weekly news →
+          </button>
+        </article>
+
+        <article class="tidbit-card">
+          <div>
+            <span class="tidbit-tag">Due Soon</span>
+            <h3 class="tidbit-title">Upcoming Checkpoints</h3>
+            <ul class="mini-list">
+              ${
+                upcomingList.length
+                  ? upcomingList
+                      .map(
+                        (item) => `
+                          <li class="mini-list-item">
+                            <span class="mini-item-name">${escapeHtml(item.title)}</span>
+                            <span class="mini-item-meta">${escapeHtml(formatDueDate(item.dueDate))}</span>
+                          </li>
+                        `
+                      )
+                      .join("")
+                  : `<li class="mini-list-item"><span class="mini-item-name">All caught up!</span></li>`
+              }
+            </ul>
+          </div>
+          <button type="button" class="card-link-btn" data-tab="assignments">
+            See all assignments →
+          </button>
+        </article>
+
+        <article class="tidbit-card">
+          <div>
+            <span class="tidbit-tag">Quick Reminders</span>
+            <h3 class="tidbit-title">Daily Essentials</h3>
+            <ul class="bullet-list">
+              ${state.reminders
+                .map(
+                  (r) =>
+                    `<li><strong>${escapeHtml(r.label)}:</strong> ${escapeHtml(r.text)}</li>`
+                )
+                .join("")}
+            </ul>
+          </div>
+          <button type="button" class="card-link-btn" data-tab="calendar">
+            Open class calendar →
+          </button>
+        </article>
+
+        <article class="tidbit-card">
+          <div>
+            <span class="tidbit-tag">Contact &amp; Help</span>
+            <h3 class="tidbit-title">Reach ${escapeHtml(state.teacher)}</h3>
+            <ul class="mini-list">
+              <li class="mini-list-item">
+                <div>
+                  <div class="mini-item-name">Email</div>
+                  <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+                </div>
+                <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+              </li>
+              <li class="mini-list-item">
+                <span class="mini-item-name">Tutoring</span>
+                <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+              </li>
+              <li class="mini-list-item">
+                <span class="mini-item-name">Conference</span>
+                <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+              </li>
+            </ul>
+          </div>
+          <button type="button" class="card-link-btn" data-tab="parents">
+            Parent resources &amp; policies →
+          </button>
+        </article>
+      </div>
+    </section>
+  `;
+}
+
+function renderAssignments() {
+  const quarterItems = sortChronologically(
+    state.assignments.filter((a) => a.quarter === activeQuarter)
+  );
+  const filtered = quarterItems.filter((a) =>
+    assignmentCategory === "All" ? true : a.category === assignmentCategory
+  );
+  const overview =
+    (state.quarterOverviews && state.quarterOverviews[activeQuarter]) ||
+    DEFAULT_DATA.quarterOverviews[activeQuarter];
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Assignments</h1>
+      <p class="page-desc">Browse by Nine Weeks and category, listed in chronological order. Click any assignment row for details.</p>
+    </div>
+
+    <div class="quarter-tabs" role="tablist" aria-label="Nine Weeks">
+      ${NINE_WEEKS.map(
+        (quarter) => `
+          <button
+            type="button"
+            role="tab"
+            aria-selected="${activeQuarter === quarter}"
+            class="quarter-tab-btn ${activeQuarter === quarter ? "is-active" : ""}"
+            data-quarter="${quarter}"
+          >
+            ${quarter}
+          </button>
+        `
+      ).join("")}
+    </div>
+
+    <div class="filter-row" aria-label="Assignment categories">
+      ${ASSIGNMENT_CATEGORIES.map((category) => {
+        const dotClass = category === "All" ? "" : `cat-${category.toLowerCase()}`;
+        return `
+          <button
+            type="button"
+            class="filter-chip ${assignmentCategory === category ? "is-active" : ""}"
+            data-category="${category}"
+          >
+            ${dotClass ? `<span class="cat-dot ${dotClass}" aria-hidden="true"></span>` : ""}
+            <span>${category}</span>
+          </button>
+        `;
+      }).join("")}
+    </div>
+
+    <section class="quarter-overview-card">
+      <span class="tidbit-tag">${escapeHtml(activeQuarter)} Overview</span>
+      <h2 class="quarter-overview-title">${escapeHtml(overview.title)}</h2>
+      <p class="quarter-overview-desc">${escapeHtml(overview.summary)}</p>
+    </section>
+
+    ${
+      filtered.length
+        ? `<div class="assignments-table">
+            <div class="assignments-table-head">
+              <div>Name</div>
+              <div>Type</div>
+              <div>Due Date</div>
+              <div>Points</div>
+            </div>
+            <div>
+              ${filtered
+                .map((a) => {
+                  const typeSlug = (a.category || "Classwork").toLowerCase();
+                  const isOpen = expandedAssignmentId === a.id;
+                  return `
+                    <div class="assignment-row-wrap">
+                      <button
+                        type="button"
+                        class="assignment-row type-${typeSlug} ${isOpen ? "is-expanded" : ""}"
+                        data-toggle-assignment="${escapeHtml(a.id)}"
+                        aria-expanded="${isOpen}"
+                      >
+                        <div class="assignment-row-name">
+                          <span>${escapeHtml(a.title)}</span>
+                          <span class="row-chevron" aria-hidden="true">▼</span>
+                        </div>
+                        <div>
+                          <span class="type-pill type-${typeSlug}">${escapeHtml(a.category || "Classwork")}</span>
+                        </div>
+                        <div class="assignment-row-date">${escapeHtml(formatDueDate(a.dueDate))}</div>
+                        <div class="assignment-row-points">${escapeHtml(String(a.points ?? 100))}</div>
+                      </button>
+                      ${
+                        isOpen
+                          ? `<div class="assignment-drawer">
+                              <div><span>What It Is</span>${escapeHtml(a.what)}</div>
+                              <div><span>What's Required</span>${escapeHtml(a.required)}</div>
+                              <div><span>Example / Tip</span>${escapeHtml(a.example)}</div>
+                              ${
+                                a.blankCopyData || a.blankCopyUrl
+                                  ? `<div class="blank-copy-row">
+                                      <span style="margin:0;">Blank Copy Available</span>
+                                      ${
+                                        a.blankCopyData
+                                          ? `<a class="btn-outline-sm" href="${escapeHtml(a.blankCopyData)}" download="${escapeHtml(a.blankCopyName || "assignment-blank-copy")}">Download ${escapeHtml(a.blankCopyName || "Blank Copy")} ↓</a>`
+                                          : `<a class="btn-outline-sm" href="${escapeHtml(a.blankCopyUrl)}" target="_blank" rel="noopener noreferrer">Open Blank Copy ↗</a>`
+                                      }
+                                    </div>`
+                                  : ""
+                              }
+                            </div>`
+                          : ""
+                      }
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>`
+        : `<div class="card-panel">
+            <h2 class="tidbit-title">No ${assignmentCategory === "All" ? "" : escapeHtml(assignmentCategory) + " "}assignments in ${escapeHtml(activeQuarter)} yet</h2>
+            <p class="tidbit-body">Check another category above or switch to a different Nine Weeks tab.</p>
+          </div>`
+    }
+  `;
+}
+
+function renderAbout() {
+  const p = state.teacherProfile || DEFAULT_DATA.teacherProfile;
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Meet Your Teacher</h1>
+      <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)} (${escapeHtml(state.room)})</p>
+    </div>
+
+    <section class="teacher-profile-hero">
+      <div class="teacher-photo-box teacher-profile-photo" title="Space for your photo">
+        ${
+          p.photo
+            ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(state.teacher)}" />`
+            : `<div class="photo-placeholder-icon">MY</div>
+               <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+               <div class="photo-placeholder-sub">Space for your photo</div>`
+        }
+      </div>
+
+      <div>
+        <div class="status-label">About Me</div>
+        <h2 class="teacher-about-title">Hi, I'm ${escapeHtml(state.teacher)}</h2>
+        <p class="teacher-about-body">${escapeHtml(p.aboutMe)}</p>
+      </div>
+    </section>
+
+    <section class="teacher-bento-grid">
+      <article class="card-panel">
+        <span class="tidbit-tag">Education</span>
+        <h2 class="tidbit-title">Background &amp; Credentials</h2>
+        <ul class="bullet-list">
+          ${p.education.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel">
+        <span class="tidbit-tag">Teaching Methods</span>
+        <h2 class="tidbit-title">How We Learn</h2>
+        <ul class="bullet-list">
+          ${p.teachingMethods.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel">
+        <span class="tidbit-tag">What to Expect</span>
+        <h2 class="tidbit-title">Inside Our Classroom</h2>
+        <ul class="bullet-list">
+          ${p.whatToExpect.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel">
+        <span class="tidbit-tag">Fun Facts</span>
+        <h2 class="tidbit-title">Beyond the Gradebook</h2>
+        <ul class="bullet-list">
+          ${p.funFacts.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel teacher-contact-card">
+        <span class="tidbit-tag">How to Contact Me</span>
+        <h2 class="tidbit-title">Let's Stay Connected</h2>
+        <p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(p.contactNote)}</p>
+        <div class="contact-split-grid">
+          <ul class="mini-list">
+            <li class="mini-list-item">
+              <div>
+                <div class="mini-item-name">Email</div>
+                <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+              </div>
+              <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+            </li>
+            <li class="mini-list-item">
+              <span class="mini-item-name">Classroom</span>
+              <span class="mini-item-meta">${escapeHtml(state.room)}</span>
+            </li>
+          </ul>
+          <ul class="mini-list">
+            <li class="mini-list-item">
+              <span class="mini-item-name">Tutoring</span>
+              <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+            </li>
+            <li class="mini-list-item">
+              <span class="mini-item-name">Conference Period</span>
+              <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+            </li>
+          </ul>
+        </div>
+      </article>
+    </section>
+  `;
+}
+
+function renderNews() {
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Weekly News</h1>
+      <p class="page-desc">What we're reading, classroom photos, wins, and reminders from ${escapeHtml(state.teacher)}.</p>
+    </div>
+
+    <div class="two-col-grid">
+      ${state.news
+        .map(
+          (n) => `
+            <article class="card-panel news-card">
+              <div class="news-card-top">
+                <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(n.date)}</span>
+              </div>
+              ${
+                n.photo
+                  ? `<div class="news-photo-wrap">
+                      <img src="${escapeHtml(n.photo)}" alt="${escapeHtml(n.photoCaption || n.title)}" />
+                      ${
+                        n.photoCaption
+                          ? `<div class="news-photo-caption">${escapeHtml(n.photoCaption)}</div>`
+                          : ""
+                      }
+                    </div>`
+                  : ""
+              }
+              <div>
+                <h2 class="tidbit-title">${escapeHtml(n.title)}</h2>
+                <p class="tidbit-body">${escapeHtml(n.body)}</p>
+              </div>
+            </article>
+          `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+const CALENDAR_LEGEND = [
+  { kind: "assignment", label: "Assignments" },
+  { kind: "test", label: "Tests" },
+  { kind: "event", label: "School events" },
+  { kind: "deadline", label: "Deadlines" },
+  { kind: "noschool", label: "No school" },
+];
+
+function getCombinedCalendarEvents() {
+  const fromAssignments = state.assignments.map((a) => {
+    let kind = "assignment";
+    if (a.category === "Test" || a.category === "Quiz") kind = "test";
+    else if (a.category === "Project") kind = "deadline";
+    return {
+      id: a.id,
+      date: a.dueDate,
+      title: a.title,
+      kind,
+      source: "assignment",
+      meta: `${a.category} • ${a.points ?? 100} pts`,
+      note: a.what || "",
+    };
+  });
+
+  const fromEvents = [];
+  state.events.forEach((ev) => {
+    const startParts = (ev.date || "").split("-");
+    if (startParts.length !== 3) return;
+    const startDate = new Date(
+      Number(startParts[0]),
+      Number(startParts[1]) - 1,
+      Number(startParts[2])
+    );
+    const endParts = (ev.endDate || ev.date).split("-");
+    const endDate =
+      endParts.length === 3
+        ? new Date(Number(endParts[0]), Number(endParts[1]) - 1, Number(endParts[2]))
+        : startDate;
+    const label =
+      (CALENDAR_LEGEND.find((l) => l.kind === (ev.kind || "event")) || {}).label ||
+      "School events";
+    const metaParts = [label];
+    if (ev.time) metaParts.push(ev.time);
+
+    for (
+      let cursor = new Date(startDate);
+      cursor <= endDate;
+      cursor.setDate(cursor.getDate() + 1)
+    ) {
+      fromEvents.push({
+        id: ev.id || ev.title,
+        date: toIsoDate(cursor),
+        title: ev.title,
+        kind: ev.kind || "event",
+        source: "event",
+        meta: metaParts.join(" • "),
+        note: ev.note || "",
+      });
+    }
+  });
+
+  return [...fromEvents, ...fromAssignments];
+}
+
+function renderCalendar() {
+  const todayIso = toIsoDate(TODAY_DATE);
+  const allEvents = getCombinedCalendarEvents();
+  const eventsByDate = {};
+  allEvents.forEach((ev) => {
+    if (!ev.date) return;
+    if (!eventsByDate[ev.date]) eventsByDate[ev.date] = [];
+    eventsByDate[ev.date].push(ev);
+  });
+
+  const cells = [];
+  let periodLabel = "";
+
+  if (calendarMode === "month") {
+    const year = calendarCursor.getFullYear();
+    const month = calendarCursor.getMonth();
+    periodLabel = calendarCursor.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startGrid = getSundayOfWeek(firstDay);
+    const endGrid = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + (6 - lastDay.getDay()));
+
+    for (let d = new Date(startGrid); d <= endGrid; d.setDate(d.getDate() + 1)) {
+      cells.push({
+        date: new Date(d),
+        iso: toIsoDate(d),
+        isOutside: d.getMonth() !== month,
+      });
+    }
+  } else {
+    const start = new Date(biweeklyStart);
+    const end = new Date(biweeklyStart);
+    end.setDate(end.getDate() + 13);
+
+    const startFmt = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const endFmt = end.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    periodLabel = `${startFmt} – ${endFmt}`;
+
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      cells.push({
+        date: d,
+        iso: toIsoDate(d),
+        isOutside: false,
+      });
+    }
+  }
+
+  const selectedEvents = eventsByDate[selectedCalendarDate] || [];
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Calendar</h1>
+      <p class="page-desc">Assignments, tests, school events, and no-school days synced with the class schedule.</p>
+    </div>
+
+    <div class="calendar-toolbar">
+      <div class="cal-mode-toggle" role="tablist" aria-label="Calendar view">
+        <button
+          type="button"
+          class="cal-mode-btn ${calendarMode === "month" ? "is-active" : ""}"
+          data-cal-mode="month"
+        >
+          Month
+        </button>
+        <button
+          type="button"
+          class="cal-mode-btn ${calendarMode === "biweekly" ? "is-active" : ""}"
+          data-cal-mode="biweekly"
+        >
+          Next 2 weeks
+        </button>
+      </div>
+
+      <div class="cal-nav-group">
+        <button type="button" class="btn-outline-sm" id="cal-today-btn">Today</button>
+        <button type="button" class="cal-nav-btn" id="cal-prev-btn" aria-label="Previous period">&lt;</button>
+        <h2 class="cal-period-label">${escapeHtml(periodLabel)}</h2>
+        <button type="button" class="cal-nav-btn" id="cal-next-btn" aria-label="Next period">&gt;</button>
+      </div>
+    </div>
+
+    <div class="cal-legend">
+      ${CALENDAR_LEGEND.map(
+        (item) => `
+          <span class="cal-legend-item">
+            <span class="cal-swatch kind-${item.kind}" aria-hidden="true"></span>
+            <span>${item.label}</span>
+          </span>
+        `
+      ).join("")}
+    </div>
+
+    <div class="calendar-shell">
+      <div class="calendar-weekdays">
+        ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+          .map((day) => `<div class="calendar-weekday">${day}</div>`)
+          .join("")}
+      </div>
+
+      <div class="calendar-grid ${calendarMode === "biweekly" ? "is-biweekly" : ""}">
+        ${cells
+          .map((cell) => {
+            const dayEvents = eventsByDate[cell.iso] || [];
+            const isToday = cell.iso === todayIso;
+            const isSelected = cell.iso === selectedCalendarDate;
+            return `
+              <button
+                type="button"
+                class="calendar-cell ${cell.isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}"
+                data-cal-date="${cell.iso}"
+              >
+                <span class="cal-day-num">${cell.date.getDate()}</span>
+                <div class="cal-events-list">
+                  ${dayEvents
+                    .slice(0, calendarMode === "biweekly" ? 4 : 3)
+                    .map(
+                      (ev) => `
+                        <div class="cal-event-chip kind-${escapeHtml(ev.kind)}" title="${escapeHtml(ev.title)}">
+                          ${escapeHtml(ev.title)}
+                        </div>
+                      `
+                    )
+                    .join("")}
+                  ${
+                    dayEvents.length > (calendarMode === "biweekly" ? 4 : 3)
+                      ? `<div class="mini-item-meta">+${dayEvents.length - (calendarMode === "biweekly" ? 4 : 3)} more</div>`
+                      : ""
+                  }
+                </div>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+
+    <section class="card-panel cal-day-detail">
+      <div class="section-header-row" style="margin-bottom: 10px;">
+        <h3 class="tidbit-title" style="margin:0;">${escapeHtml(formatDueDate(selectedCalendarDate))}</h3>
+        <span class="section-sub">${selectedEvents.length} item${selectedEvents.length === 1 ? "" : "s"}</span>
+      </div>
+      ${
+        selectedEvents.length
+          ? `<ul class="mini-list">
+              ${selectedEvents
+                .map(
+                  (ev) => `
+                    <li class="mini-list-item">
+                      <div>
+                        <div class="mini-item-name">${escapeHtml(ev.title)}</div>
+                        <div class="mini-item-meta">${escapeHtml(ev.meta)}</div>
+                        ${ev.note ? `<div class="tidbit-body" style="margin-top:4px;font-size:0.83rem;">${escapeHtml(ev.note)}</div>` : ""}
+                      </div>
+                      ${
+                        ev.source === "assignment"
+                          ? `<button type="button" class="btn-outline-sm" data-tab="assignments">View Assignment →</button>`
+                          : `<span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="margin-top:6px;"></span>`
+                      }
+                    </li>
+                  `
+                )
+                .join("")}
+            </ul>`
+          : `<p class="tidbit-body">Nothing scheduled for this day.</p>`
+      }
+    </section>
+  `;
+}
+
+function renderParents() {
+  const pr = state.parentResources || DEFAULT_DATA.parentResources;
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Parent Resources</h1>
+      <p class="page-desc">${escapeHtml(pr.subtitle)}</p>
+    </div>
+
+    <div class="parents-top-grid">
+      <article class="card-panel">
+        <span class="tidbit-tag">Contact Me</span>
+        <h2 class="tidbit-title">Stay in Touch with ${escapeHtml(state.teacher)}</h2>
+        <p class="tidbit-body" style="margin-bottom: 14px;">${escapeHtml(pr.contactIntro)}</p>
+        <ul class="mini-list">
+          <li class="mini-list-item">
+            <div>
+              <div class="mini-item-name">School Email</div>
+              <div class="mini-item-meta">${escapeHtml(state.email)}</div>
+            </div>
+            <button type="button" class="copy-email-btn" data-copy-email>Copy</button>
+          </li>
+          <li class="mini-list-item">
+            <span class="mini-item-name">Conference Period</span>
+            <span class="mini-item-meta">${escapeHtml(state.conference)}</span>
+          </li>
+          <li class="mini-list-item">
+            <span class="mini-item-name">Tutoring Hours</span>
+            <span class="mini-item-meta">${escapeHtml(state.tutoring)}</span>
+          </li>
+        </ul>
+      </article>
+
+      <article class="card-panel">
+        <span class="tidbit-tag">What Students Need</span>
+        <h2 class="tidbit-title">Everyday Basics &amp; Routines</h2>
+        <ul class="bullet-list">
+          ${pr.whatStudentsNeed.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+    </div>
+
+    <div class="parents-bottom-grid">
+      <article class="card-panel">
+        <span class="tidbit-tag">Supporting Learning at Home</span>
+        <h2 class="tidbit-title">Simple Ways Families Can Help</h2>
+        <ul class="bullet-list">
+          ${pr.supportAtHome.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel">
+        <span class="tidbit-tag">If Your Student Needs Help</span>
+        <h2 class="tidbit-title">Steps When Stuck or Behind</h2>
+        <ul class="bullet-list">
+          ${pr.ifStudentNeedsHelp.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </article>
+
+      <article class="card-panel parents-links-card">
+        <span class="tidbit-tag">Helpful Links</span>
+        <h2 class="tidbit-title">Quick Family Links</h2>
+        <div class="helpful-links-stack">
+          ${pr.helpfulLinks
+            .map((link) =>
+              link.url
+                ? `<a class="helpful-link-item" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">
+                    <span>${escapeHtml(link.label)}</span>
+                    <span class="helpful-link-meta">Open ↗</span>
+                  </a>`
+                : `<div class="helpful-link-item">
+                    <span>${escapeHtml(link.label)}</span>
+                    <span class="helpful-link-meta">${escapeHtml(link.note || "Pending URL")}</span>
+                  </div>`
+            )
+            .join("")}
+        </div>
+      </article>
+    </div>
+  `;
+}
+
+function renderMain() {
+  const root = document.getElementById("app-main");
+  let pageMarkup = "";
+  if (currentTab === "home") pageMarkup = renderHome();
+  else if (currentTab === "about") pageMarkup = renderAbout();
+  else if (currentTab === "assignments") pageMarkup = renderAssignments();
+  else if (currentTab === "news") pageMarkup = renderNews();
+  else if (currentTab === "calendar") pageMarkup = renderCalendar();
+  else if (currentTab === "parents") pageMarkup = renderParents();
+  else if (currentTab === "manage") pageMarkup = renderManage();
+
+  const slideDir = pendingTransitionDir;
+  pendingTransitionDir = null;
+  const viewClass = slideDir ? `tab-view slide-${slideDir}` : "tab-view";
+  root.innerHTML = `<div class="${viewClass}">${pageMarkup}</div>`;
+
+  if (slideDir) {
+    const popTargets = root.querySelectorAll(
+      ".hero-grid, .pinned-banner, .tidbit-card, .teacher-profile-hero, .teacher-bento-grid > .card-panel, .quarter-overview-card, .assignments-table, .news-card, .calendar-shell, .cal-day-detail, .parents-top-grid > .card-panel, .parents-bottom-grid > .card-panel, .manage-page-grid > .card-panel, .auth-card-center"
+    );
+    popTargets.forEach((el, idx) => {
+      el.style.setProperty("--stagger-index", String(Math.min(idx, 7)));
+      el.classList.add("pop-in");
+    });
+  }
+
+  root.querySelectorAll("[data-tab]").forEach((el) => {
+    const activate = () => navigateToTab(el.dataset.tab);
+    el.addEventListener("click", activate);
+    if (el.tagName !== "BUTTON" && el.tagName !== "A") {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activate();
+        }
+      });
+    }
+  });
+
+  root.querySelectorAll("[data-quarter]").forEach((el) => {
+    el.addEventListener("click", () => {
+      activeQuarter = el.dataset.quarter;
+      assignmentCategory = "All";
+      expandedAssignmentId = null;
+      renderMain();
+    });
+  });
+
+  root.querySelectorAll("[data-category]").forEach((el) => {
+    el.addEventListener("click", () => {
+      assignmentCategory = el.dataset.category;
+      expandedAssignmentId = null;
+      renderMain();
+    });
+  });
+
+  root.querySelectorAll("[data-toggle-assignment]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.dataset.toggleAssignment;
+      expandedAssignmentId = expandedAssignmentId === id ? null : id;
+      renderMain();
+    });
+  });
+
+  root.querySelectorAll("[data-copy-email]").forEach((copyBtn) => {
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(state.email);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+      } catch {
+        copyBtn.textContent = state.email;
+      }
+    });
+  });
+
+  root.querySelectorAll("[data-cal-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      calendarMode = btn.dataset.calMode;
+      renderMain();
+    });
+  });
+
+  const calPrev = document.getElementById("cal-prev-btn");
+  if (calPrev) {
+    calPrev.addEventListener("click", () => {
+      if (calendarMode === "month") {
+        calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
+      } else {
+        biweeklyStart = new Date(
+          biweeklyStart.getFullYear(),
+          biweeklyStart.getMonth(),
+          biweeklyStart.getDate() - 14
+        );
+      }
+      renderMain();
+    });
+  }
+
+  const calNext = document.getElementById("cal-next-btn");
+  if (calNext) {
+    calNext.addEventListener("click", () => {
+      if (calendarMode === "month") {
+        calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
+      } else {
+        biweeklyStart = new Date(
+          biweeklyStart.getFullYear(),
+          biweeklyStart.getMonth(),
+          biweeklyStart.getDate() + 14
+        );
+      }
+      renderMain();
+    });
+  }
+
+  const calToday = document.getElementById("cal-today-btn");
+  if (calToday) {
+    calToday.addEventListener("click", () => {
+      calendarCursor = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), 1);
+      biweeklyStart = getSundayOfWeek(TODAY_DATE);
+      selectedCalendarDate = toIsoDate(TODAY_DATE);
+      renderMain();
+    });
+  }
+
+  root.querySelectorAll("[data-cal-date]").forEach((cell) => {
+    cell.addEventListener("click", () => {
+      selectedCalendarDate = cell.dataset.calDate;
+      renderMain();
+    });
+  });
+
+  root.querySelectorAll("[data-delete-news]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.deleteNews;
+      state.news = state.news.filter((n, idx) => (n.id || String(idx)) !== targetId);
+      saveState(state);
+      renderMain();
+    });
+  });
+
+  if (currentTab === "manage") {
+    bindManagePageEvents(root);
+  }
+}
+
+function goToManage(preferredTab) {
+  if (currentTab !== "manage") {
+    previousTab = currentTab;
+  }
+  if (typeof preferredTab === "string") {
+    activeManageTab = preferredTab;
+  } else {
+    activeManageTab =
+      previousTab === "about"
+        ? "teacher"
+        : previousTab === "news"
+          ? "news"
+          : previousTab === "assignments"
+            ? "assignment"
+            : previousTab === "calendar"
+              ? "event"
+              : previousTab === "parents"
+                ? "parents"
+                : "home";
+  }
+  manageSavedNotice = null;
+  if (currentTab !== "manage") {
+    pendingTransitionDir = "right";
+  }
+  currentTab = "manage";
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function getAuthorizedEmails() {
+  const list =
+    Array.isArray(state.authorizedEmails) && state.authorizedEmails.length
+      ? state.authorizedEmails
+      : DEFAULT_DATA.authorizedEmails;
+  return list.map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+
+function isEmailAuthorized(email) {
+  if (!email) return false;
+  return getAuthorizedEmails().includes(email.trim().toLowerCase());
+}
+
+function recordAuditAttempt(email, status, detail) {
+  if (!Array.isArray(state.auditLog)) state.auditLog = [];
+  state.auditLog.unshift({
+    id: "audit-" + Date.now(),
+    email: (email || "unknown").trim(),
+    status, // "allowed" | "denied"
+    detail: detail || "",
+    timestamp: new Date().toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  });
+  state.auditLog = state.auditLog.slice(0, 100);
+  saveState(state);
+}
+
+function attemptTeacherSignIn(email, displayName) {
+  const normalized = (email || "").trim().toLowerCase();
+  if (!isEmailAuthorized(normalized)) {
+    recordAuditAttempt(
+      normalized || "(blank email)",
+      "denied",
+      "Unauthorized email tried to sign in to Manage"
+    );
+    authDeniedMessage = `Access denied for "${email || "(blank)"}". This attempt has been recorded in the Admin Audit Log.`;
+    renderMain();
+    return false;
+  }
+
+  authDeniedMessage = "";
+  recordAuditAttempt(normalized, "allowed", "Signed in to Teacher Manage");
+  teacherSession = {
+    name: displayName || state.teacher,
+    email: normalized,
+  };
+  saveSession(teacherSession);
+  renderAll();
+  return true;
+}
+
+function renderManage() {
+  if (!teacherSession) {
+    const defaultLoginEmail = getAuthorizedEmails()[0] || state.email;
+    return `
+      <div class="card-panel auth-card-center">
+        <div class="page-header" style="margin-bottom: 16px;">
+          <h1 class="page-title" style="font-size: 1.6rem;">Teacher Sign In</h1>
+          <p class="page-desc">
+            Only authorized teacher email accounts can access the Manage dashboard.
+          </p>
+        </div>
+
+        <div class="auth-box">
+          ${
+            authDeniedMessage
+              ? `<div class="auth-error-box" role="alert">${escapeHtml(authDeniedMessage)}</div>`
+              : ""
+          }
+
+          ${
+            isCloudEnabled()
+              ? ""
+              : `<div class="field">
+                  <label for="preview-login-email">Google Account Email (Local Preview Test)</label>
+                  <input
+                    id="preview-login-email"
+                    type="email"
+                    value="${escapeHtml(defaultLoginEmail)}"
+                    placeholder="Enter email to test allowed vs. denied"
+                  />
+                </div>`
+          }
+
+          <button type="button" class="google-btn" id="google-signin-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-2H12z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+
+          <div class="auth-note">
+            ${
+              isCloudEnabled()
+                ? `Sign in with an authorized Google account. Any unauthorized account will be denied and logged in <strong>Access &amp; Audit</strong>.`
+                : `<strong>Local preview:</strong> Type any email above to test allowed vs. denied access. Real Google Sign-In activates automatically once hosted at a web URL (or <code>localhost</code>).`
+            }
+          </div>
+
+          <button type="button" class="btn-outline-sm" data-tab="${escapeHtml(previousTab || "home")}" style="align-self: flex-start;">
+            ← Back to Site
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  const tp = state.teacherProfile || DEFAULT_DATA.teacherProfile;
+  const pr = state.parentResources || DEFAULT_DATA.parentResources;
+  const currentQ = state.currentQuarter || activeQuarter;
+  const currentOverview =
+    (state.quarterOverviews && state.quarterOverviews[currentQ]) ||
+    DEFAULT_DATA.quarterOverviews[currentQ];
+  const deniedCount = (state.auditLog || []).filter((entry) => entry.status === "denied").length;
+
+  const manageTabsHtml = [
+    { id: "home", label: "Home" },
+    { id: "teacher", label: "Meet Teacher" },
+    { id: "assignment", label: "Assignments" },
+    { id: "news", label: "Weekly News" },
+    { id: "event", label: "Calendar" },
+    { id: "parents", label: "Parent Resources" },
+    {
+      id: "audit",
+      label: "Access & Audit",
+      badge: deniedCount > 0 ? `<span class="tab-alert-count">${deniedCount}</span>` : "",
+    },
+  ]
+    .map(
+      (t) => `
+        <button
+          type="button"
+          class="manage-tab-btn ${activeManageTab === t.id ? "is-active" : ""}"
+          data-manage-tab="${t.id}"
+        >
+          ${t.label}${t.badge || ""}
+        </button>
+      `
+    )
+    .join("");
+
+  let sectionHtml = "";
+
+  if (activeManageTab === "home") {
+    const previewHomePhoto = pendingHomePhotoData !== null ? pendingHomePhotoData : state.homePhoto;
+    sectionHtml = `
+      <form class="manage-page-grid" id="manage-form-home">
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Reading &amp; Classroom Updates</h2>
+          <div class="field">
+            <label for="input-now-reading">Now Reading</label>
+            <input id="input-now-reading" type="text" value="${escapeHtml(state.nowReading)}" />
+          </div>
+          <div class="field">
+            <label for="input-reading-note">Short Note About Reading</label>
+            <textarea id="input-reading-note" rows="2">${escapeHtml(state.nowReadingDetail)}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-pinned">Pinned Classroom Note</label>
+            <textarea id="input-pinned" rows="2">${escapeHtml(state.pinnedNote)}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-focus">This Week's Focus</label>
+            <textarea id="input-focus" rows="3">${escapeHtml(state.weeklyFocus)}</textarea>
+          </div>
+        </div>
+
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Homepage Photo</h2>
+          <p class="tidbit-body">Upload a photo to display inside the dark feature card on the Home page.</p>
+          <div class="field">
+            <label for="input-home-photo-file">Homepage Photo Upload</label>
+            <input id="input-home-photo-file" type="file" accept="image/*" />
+          </div>
+          <div class="photo-preview-box ${previewHomePhoto ? "has-image" : ""}" id="home-photo-preview">
+            <img id="home-photo-preview-img" ${previewHomePhoto ? `src="${escapeHtml(previewHomePhoto)}"` : ""} alt="Homepage photo preview" />
+            <button type="button" class="btn-outline-sm" id="clear-home-photo-btn">Remove Homepage Photo</button>
+          </div>
+          <div class="modal-actions" style="margin-top: auto;">
+            <button type="button" class="btn-outline-sm" id="reset-demo-btn">Reset Demo Data</button>
+            <button type="submit" class="btn-primary">Save Home Page</button>
+          </div>
+        </div>
+      </form>
+    `;
+  } else if (activeManageTab === "teacher") {
+    const previewTeacherPhoto =
+      pendingTeacherPhotoData !== null ? pendingTeacherPhotoData : tp.photo;
+    sectionHtml = `
+      <form class="manage-page-grid" id="manage-form-teacher">
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Photo &amp; Intro</h2>
+          <div class="field">
+            <label for="input-teacher-photo-file">Meet Your Teacher Page Photo Upload</label>
+            <input id="input-teacher-photo-file" type="file" accept="image/*" />
+          </div>
+          <div class="photo-preview-box ${previewTeacherPhoto ? "has-image" : ""}" id="teacher-photo-preview">
+            <img id="teacher-photo-preview-img" ${previewTeacherPhoto ? `src="${escapeHtml(previewTeacherPhoto)}"` : ""} alt="Teacher page photo preview" />
+            <button type="button" class="btn-outline-sm" id="clear-teacher-photo-btn">Remove Teacher Photo</button>
+          </div>
+          <div class="field">
+            <label for="input-teacher-about">About Me</label>
+            <textarea id="input-teacher-about" rows="4">${escapeHtml(tp.aboutMe)}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-teacher-contact-note">How to Contact Me</label>
+            <textarea id="input-teacher-contact-note" rows="3">${escapeHtml(tp.contactNote)}</textarea>
+          </div>
+        </div>
+
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Teacher Page Sections (one item per line)</h2>
+          <div class="field">
+            <label for="input-teacher-education">Education</label>
+            <textarea id="input-teacher-education" rows="3">${escapeHtml(tp.education.join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-teacher-methods">Teaching Methods</label>
+            <textarea id="input-teacher-methods" rows="3">${escapeHtml(tp.teachingMethods.join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-teacher-expect">What to Expect</label>
+            <textarea id="input-teacher-expect" rows="3">${escapeHtml(tp.whatToExpect.join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-teacher-facts">Fun Facts</label>
+            <textarea id="input-teacher-facts" rows="3">${escapeHtml(tp.funFacts.join("\n"))}</textarea>
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Save Meet Your Teacher</button>
+          </div>
+        </div>
+      </form>
+    `;
+  } else if (activeManageTab === "assignment") {
+    sectionHtml = `
+      <div class="manage-page-grid">
+        <form class="card-panel form-grid" id="manage-form-quarter">
+          <h2 class="tidbit-title" style="margin:0;">Current Nine Weeks &amp; Learning Focus</h2>
+          <div class="field">
+            <label for="input-current-quarter">Which 9 Weeks Are We In?</label>
+            <select id="input-current-quarter">
+              ${NINE_WEEKS.map(
+                (q) =>
+                  `<option value="${q}" ${currentQ === q ? "selected" : ""}>${q}</option>`
+              ).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label for="input-quarter-summary">Short Note About What We Are Learning That 9 Weeks</label>
+            <textarea id="input-quarter-summary" rows="4">${escapeHtml(currentOverview ? currentOverview.summary : "")}</textarea>
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Save 9 Weeks Info</button>
+          </div>
+        </form>
+
+        <form class="card-panel form-grid" id="manage-form-assignment">
+          <h2 class="tidbit-title" style="margin:0;">Add New Assignment</h2>
+          <div class="field">
+            <label for="input-new-assignment">Assignment Name</label>
+            <input id="input-new-assignment" type="text" placeholder="e.g., Ch. 6–8 Discussion Prep" required />
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-new-quarter">Which 9 Weeks</label>
+              <select id="input-new-quarter">
+                ${NINE_WEEKS.map(
+                  (q) =>
+                    `<option value="${q}" ${activeQuarter === q ? "selected" : ""}>${q}</option>`
+                ).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="input-new-category">Assignment Type</label>
+              <select id="input-new-category">
+                <option value="Classwork">Classwork</option>
+                <option value="Homework">Homework</option>
+                <option value="Quiz">Quiz</option>
+                <option value="Test">Test</option>
+                <option value="Project">Project</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-new-due">Due Date (type or use date selector)</label>
+              <input id="input-new-due" type="date" required />
+            </div>
+            <div class="field">
+              <label for="input-new-points">Points</label>
+              <input id="input-new-points" type="number" min="0" placeholder="100" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-new-what">Short Description (Optional)</label>
+            <input id="input-new-what" type="text" placeholder="What students need to do" />
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-new-blank-file">Blank Copy Upload (PDF / Doc / Image)</label>
+              <input id="input-new-blank-file" type="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,image/*" />
+            </div>
+            <div class="field">
+              <label for="input-new-blank-url">Or Blank Copy Link (Google Doc / Drive)</label>
+              <input id="input-new-blank-url" type="url" placeholder="https://docs.google.com/..." />
+            </div>
+          </div>
+          <div class="file-chip" id="blank-copy-status" style="${pendingBlankCopyName ? "display:flex;" : "display:none;"}">
+            ${pendingBlankCopyName ? `Attached blank copy: ${escapeHtml(pendingBlankCopyName)}` : ""}
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Post Assignment</button>
+          </div>
+        </form>
+
+        <div class="card-panel form-grid manage-full-span">
+          <h2 class="tidbit-title" style="margin:0;">Posted Assignments (${escapeHtml(currentQ)})</h2>
+          <ul class="mini-list">
+            ${sortChronologically(state.assignments.filter((a) => a.quarter === currentQ))
+              .map(
+                (a) => `
+                  <li class="mini-list-item">
+                    <div>
+                      <div class="mini-item-name">${escapeHtml(a.title)}</div>
+                      <div class="mini-item-meta">${escapeHtml(a.category)} • ${escapeHtml(formatDueDate(a.dueDate))} • ${escapeHtml(String(a.points ?? 100))} pts</div>
+                    </div>
+                    <button type="button" class="btn-outline-sm" data-delete-assignment="${escapeHtml(a.id)}">Remove</button>
+                  </li>
+                `
+              )
+              .join("") || `<li class="mini-list-item"><span class="mini-item-meta">No assignments in this 9 weeks yet.</span></li>`}
+          </ul>
+        </div>
+      </div>
+    `;
+  } else if (activeManageTab === "news") {
+    sectionHtml = `
+      <form class="manage-page-grid" id="manage-form-news">
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Weekly News Details</h2>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-news-title">Headline</label>
+              <input id="input-news-title" type="text" placeholder="e.g., Socratic Seminar Highlights" required />
+            </div>
+            <div class="field">
+              <label for="input-news-date">Publish Date</label>
+              <input id="input-news-date" type="date" value="${toIsoDate(TODAY_DATE)}" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-news-body">Content</label>
+            <textarea id="input-news-body" rows="6" placeholder="Share what happened in class this week..." required></textarea>
+          </div>
+        </div>
+
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Optional Photo or Flyer</h2>
+          <div class="field">
+            <label for="input-news-photo-file">Upload Photo or Flyer</label>
+            <input id="input-news-photo-file" type="file" accept="image/*" />
+          </div>
+          <div class="field">
+            <label for="input-news-photo-url">Or Paste Photo / Flyer URL</label>
+            <input id="input-news-photo-url" type="url" placeholder="https://example.com/flyer.jpg" />
+          </div>
+          <div class="photo-preview-box ${pendingNewsPhotoData ? "has-image" : ""}" id="news-photo-preview">
+            <img id="news-photo-preview-img" ${pendingNewsPhotoData ? `src="${escapeHtml(pendingNewsPhotoData)}"` : ""} alt="Selected news preview" />
+            <button type="button" class="btn-outline-sm" id="clear-news-photo-btn">Remove Photo</button>
+          </div>
+          <div class="field">
+            <label for="input-news-caption">Photo / Flyer Caption (Optional)</label>
+            <input id="input-news-caption" type="text" placeholder="e.g., Book Fair Flyer" />
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Publish Weekly News</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="card-panel form-grid" style="margin-top: 20px;">
+        <h2 class="tidbit-title" style="margin:0;">Published Weekly News Posts</h2>
+        <ul class="mini-list">
+          ${state.news
+            .map(
+              (n, idx) => `
+                <li class="mini-list-item">
+                  <div>
+                    <div class="mini-item-name">${escapeHtml(n.title)}</div>
+                    <div class="mini-item-meta">${escapeHtml(n.date)}${n.photo ? " • Includes photo" : ""}</div>
+                  </div>
+                  <button type="button" class="btn-outline-sm" data-delete-news="${escapeHtml(n.id || String(idx))}">Remove</button>
+                </li>
+              `
+            )
+            .join("") || `<li class="mini-list-item"><span class="mini-item-meta">No news posts yet.</span></li>`}
+        </ul>
+      </div>
+    `;
+  } else if (activeManageTab === "event") {
+    sectionHtml = `
+      <div class="manage-page-grid">
+        <form class="card-panel form-grid" id="manage-form-event">
+          <h2 class="tidbit-title" style="margin:0;">Post Calendar Event</h2>
+          <div class="field">
+            <label for="input-event-title">Title</label>
+            <input id="input-event-title" type="text" placeholder="e.g., Early Release / Winter Break" required />
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-event-date">Date</label>
+              <input id="input-event-date" type="date" value="${escapeHtml(selectedCalendarDate)}" required />
+            </div>
+            <div class="field">
+              <label for="input-event-end-date">End Date (Optional)</label>
+              <input id="input-event-end-date" type="date" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-event-time">Time</label>
+              <input id="input-event-time" type="text" placeholder="e.g., 7:45 AM – 8:20 AM or All Day" />
+            </div>
+            <div class="field">
+              <label for="input-event-kind">Event Type</label>
+              <select id="input-event-kind">
+                <option value="event">School events</option>
+                <option value="assignment">Assignments</option>
+                <option value="test">Tests</option>
+                <option value="deadline">Deadlines</option>
+                <option value="noschool">No school</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-event-note">Optional Note</label>
+            <textarea id="input-event-note" rows="3" placeholder="Room details, what to bring, or reminders"></textarea>
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Post Calendar Event</button>
+          </div>
+        </form>
+
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Posted Calendar Events</h2>
+          <ul class="mini-list">
+            ${[...state.events]
+              .sort((a, b) => (a.date || "").localeCompare(b.date || ""))
+              .map(
+                (ev, idx) => `
+                  <li class="mini-list-item">
+                    <div>
+                      <div class="mini-item-name">${escapeHtml(ev.title)}</div>
+                      <div class="mini-item-meta">${escapeHtml(formatDueDate(ev.date))}${
+                        ev.endDate ? ` – ${escapeHtml(formatDueDate(ev.endDate))}` : ""
+                      }${ev.time ? ` • ${escapeHtml(ev.time)}` : ""}</div>
+                    </div>
+                    <button type="button" class="btn-outline-sm" data-delete-event="${escapeHtml(ev.id || String(idx))}">Remove</button>
+                  </li>
+                `
+              )
+              .join("") || `<li class="mini-list-item"><span class="mini-item-meta">No calendar events yet.</span></li>`}
+          </ul>
+        </div>
+      </div>
+    `;
+  } else if (activeManageTab === "parents") {
+    sectionHtml = `
+      <form class="manage-page-grid" id="manage-form-parents">
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Contact Me &amp; Classroom Info</h2>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-parent-email">School Email</label>
+              <input id="input-parent-email" type="email" value="${escapeHtml(state.email)}" />
+            </div>
+            <div class="field">
+              <label for="input-parent-conference">Conference Period</label>
+              <input id="input-parent-conference" type="text" value="${escapeHtml(state.conference)}" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-parent-room">Room Number</label>
+              <input id="input-parent-room" type="text" value="${escapeHtml(state.room)}" />
+            </div>
+            <div class="field">
+              <label for="input-parent-tutoring">Tutoring Hours</label>
+              <input id="input-parent-tutoring" type="text" value="${escapeHtml(state.tutoring)}" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-parent-contact-intro">Contact Me Message</label>
+            <textarea id="input-parent-contact-intro" rows="2">${escapeHtml(pr.contactIntro)}</textarea>
+          </div>
+
+          <h2 class="tidbit-title" style="margin:8px 0 0;">Helpful Links</h2>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-link-district">District Calendar URL</label>
+              <input id="input-link-district" type="url" value="${escapeHtml(pr.helpfulLinks[0]?.url || "")}" placeholder="https://..." />
+            </div>
+            <div class="field">
+              <label for="input-link-portal">Student / Parent Portal URL</label>
+              <input id="input-link-portal" type="url" value="${escapeHtml(pr.helpfulLinks[1]?.url || "")}" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="input-link-platform">Class Platform URL</label>
+              <input id="input-link-platform" type="url" value="${escapeHtml(pr.helpfulLinks[2]?.url || "")}" placeholder="https://..." />
+            </div>
+            <div class="field">
+              <label for="input-link-library">Library Resources URL</label>
+              <input id="input-link-library" type="url" value="${escapeHtml(pr.helpfulLinks[3]?.url || "")}" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="field">
+            <label for="input-link-school">School Contact Information URL</label>
+            <input id="input-link-school" type="url" value="${escapeHtml(pr.helpfulLinks[4]?.url || "")}" placeholder="https://..." />
+          </div>
+        </div>
+
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Family Guidance Sections (one bullet per line)</h2>
+          <div class="field">
+            <label for="input-parent-need">What Students Need</label>
+            <textarea id="input-parent-need" rows="4">${escapeHtml(pr.whatStudentsNeed.join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-parent-home">Supporting Learning at Home</label>
+            <textarea id="input-parent-home" rows="4">${escapeHtml(pr.supportAtHome.join("\n"))}</textarea>
+          </div>
+          <div class="field">
+            <label for="input-parent-help">If Your Student Needs Help</label>
+            <textarea id="input-parent-help" rows="4">${escapeHtml(pr.ifStudentNeedsHelp.join("\n"))}</textarea>
+          </div>
+          <div class="modal-actions">
+            <span></span>
+            <button type="submit" class="btn-primary">Save Parent Resources</button>
+          </div>
+        </div>
+      </form>
+    `;
+  } else if (activeManageTab === "audit") {
+    const allowedList = getAuthorizedEmails();
+    const logs = state.auditLog || [];
+    sectionHtml = `
+      <div class="manage-page-grid">
+        <div class="card-panel form-grid">
+          <h2 class="tidbit-title" style="margin:0;">Authorized Admin Emails</h2>
+          <p class="tidbit-body">Only Google accounts on this list can open Teacher Manage. Anyone else is denied and logged.</p>
+
+          <form class="field-row-2" id="manage-form-add-email" style="grid-template-columns: minmax(0, 1fr) auto; align-items: end;">
+            <div class="field">
+              <label for="input-authorized-email">Add Authorized Email</label>
+              <input id="input-authorized-email" type="email" placeholder="co-teacher@bernalms.edu" required />
+            </div>
+            <button type="submit" class="btn-primary">Add Email</button>
+          </form>
+
+          <ul class="mini-list">
+            ${allowedList
+              .map(
+                (email) => `
+                  <li class="mini-list-item">
+                    <div>
+                      <div class="mini-item-name">${escapeHtml(email)}</div>
+                      <div class="mini-item-meta">${
+                        teacherSession.email.toLowerCase() === email ? "Current session" : "Authorized admin"
+                      }</div>
+                    </div>
+                    ${
+                      allowedList.length > 1
+                        ? `<button type="button" class="btn-outline-sm" data-remove-email="${escapeHtml(email)}">Remove</button>`
+                        : `<span class="mini-item-meta">Primary</span>`
+                    }
+                  </li>
+                `
+              )
+              .join("")}
+          </ul>
+        </div>
+
+        <div class="card-panel form-grid">
+          <div class="news-card-top">
+            <h2 class="tidbit-title" style="margin:0;">Sign-In Audit Log</h2>
+            ${
+              logs.length
+                ? `<button type="button" class="btn-outline-sm" id="clear-audit-log-btn">Clear Log</button>`
+                : ""
+            }
+          </div>
+          <p class="tidbit-body">Shows every allowed and denied sign-in attempt with timestamp.</p>
+
+          ${
+            logs.length
+              ? `<ul class="mini-list">
+                  ${logs
+                    .map(
+                      (entry) => `
+                        <li class="mini-list-item">
+                          <div>
+                            <div class="mini-item-name">${escapeHtml(entry.email)}</div>
+                            <div class="mini-item-meta">${escapeHtml(entry.timestamp)}${
+                              entry.detail ? ` • ${escapeHtml(entry.detail)}` : ""
+                            }</div>
+                          </div>
+                          <span class="${
+                            entry.status === "denied" ? "audit-badge-denied" : "audit-badge-allowed"
+                          }">
+                            ${entry.status === "denied" ? "Denied" : "Authorized"}
+                          </span>
+                        </li>
+                      `
+                    )
+                    .join("")}
+                </ul>`
+              : `<p class="tidbit-body">No sign-in attempts logged yet.</p>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="page-header-row">
+      <div class="page-header">
+        <h1 class="page-title">Teacher Manage</h1>
+        <p class="page-desc">
+          Signed in as ${escapeHtml(teacherSession.name)} (${escapeHtml(teacherSession.email)}) •
+          ${teacherSession.mode === "firebase" ? "☁️ Live Cloud Sync" : "💻 Local Preview"}
+        </p>
+      </div>
+      <div class="hero-cta-row">
+        <button type="button" class="btn-outline-sm" data-tab="${escapeHtml(previousTab || "home")}">
+          ← Back to Site
+        </button>
+        <button type="button" class="btn-outline-sm" id="signout-btn">Sign Out</button>
+      </div>
+    </div>
+
+    ${
+      manageSavedNotice
+        ? `<div class="manage-save-banner">
+            <span>✓ ${escapeHtml(manageSavedNotice.message)}</span>
+            <button type="button" class="btn-outline-sm" data-tab="${escapeHtml(manageSavedNotice.targetTab)}">
+              ${escapeHtml(manageSavedNotice.targetLabel)}
+            </button>
+          </div>`
+        : ""
+    }
+
+    <div class="manage-tabs" role="tablist" aria-label="Manage sections">
+      ${manageTabsHtml}
+    </div>
+
+    ${sectionHtml}
+  `;
+}
+
+function bindManagePageEvents(root) {
+  const googleBtn = document.getElementById("google-signin-btn");
+  if (googleBtn) {
+    googleBtn.addEventListener("click", handleGoogleSignIn);
+    return;
+  }
+
+  const signoutBtn = document.getElementById("signout-btn");
+  if (signoutBtn) {
+    signoutBtn.addEventListener("click", async () => {
+      if (isCloudEnabled() && fbAuth) {
+        try {
+          await fbAuth.signOut();
+        } catch (err) {
+          console.warn("Firebase signOut error:", err);
+        }
+      }
+      teacherSession = null;
+      saveSession(null);
+      renderAll();
+    });
+  }
+
+  root.querySelectorAll("[data-manage-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeManageTab = btn.dataset.manageTab;
+      manageSavedNotice = null;
+      renderMain();
+    });
+  });
+
+  const parseTextareaLines = (id, fallback) => {
+    const lines = document
+      .getElementById(id)
+      .value.split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return lines.length ? lines : fallback;
+  };
+
+  // 1. Home Page Manage
+  const homePhotoInput = document.getElementById("input-home-photo-file");
+  if (homePhotoInput) {
+    homePhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingHomePhotoData = await compressImageFile(file);
+      setImagePreviewBox("home-photo-preview", "home-photo-preview-img", pendingHomePhotoData);
+    });
+  }
+
+  const clearHomePhotoBtn = document.getElementById("clear-home-photo-btn");
+  if (clearHomePhotoBtn) {
+    clearHomePhotoBtn.addEventListener("click", () => {
+      pendingHomePhotoData = "";
+      if (homePhotoInput) homePhotoInput.value = "";
+      setImagePreviewBox("home-photo-preview", "home-photo-preview-img", "");
+    });
+  }
+
+  const resetBtn = document.getElementById("reset-demo-btn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(DEFAULT_DATA);
+      activeQuarter = state.currentQuarter;
+      pendingHomePhotoData = null;
+      pendingTeacherPhotoData = null;
+      pendingNewsPhotoData = "";
+      pendingBlankCopyData = "";
+      pendingBlankCopyName = "";
+      manageSavedNotice = {
+        message: "Demo data reset to defaults.",
+        targetTab: "home",
+        targetLabel: "View Home Page →",
+      };
+      renderAll();
+    });
+  }
+
+  const formHome = document.getElementById("manage-form-home");
+  if (formHome) {
+    formHome.addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.nowReading = document.getElementById("input-now-reading").value.trim() || state.nowReading;
+      state.nowReadingDetail =
+        document.getElementById("input-reading-note").value.trim() || state.nowReadingDetail;
+      state.pinnedNote = document.getElementById("input-pinned").value.trim() || state.pinnedNote;
+      state.weeklyFocus = document.getElementById("input-focus").value.trim() || state.weeklyFocus;
+      if (pendingHomePhotoData !== null) {
+        state.homePhoto = pendingHomePhotoData;
+        pendingHomePhotoData = null;
+      }
+      saveState(state);
+      manageSavedNotice = {
+        message: "Home page settings saved.",
+        targetTab: "home",
+        targetLabel: "View Home Page →",
+      };
+      renderAll();
+    });
+  }
+
+  // 2. Meet Teacher Manage
+  const teacherPhotoInput = document.getElementById("input-teacher-photo-file");
+  if (teacherPhotoInput) {
+    teacherPhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingTeacherPhotoData = await compressImageFile(file);
+      setImagePreviewBox("teacher-photo-preview", "teacher-photo-preview-img", pendingTeacherPhotoData);
+    });
+  }
+
+  const clearTeacherPhotoBtn = document.getElementById("clear-teacher-photo-btn");
+  if (clearTeacherPhotoBtn) {
+    clearTeacherPhotoBtn.addEventListener("click", () => {
+      pendingTeacherPhotoData = "";
+      if (teacherPhotoInput) teacherPhotoInput.value = "";
+      setImagePreviewBox("teacher-photo-preview", "teacher-photo-preview-img", "");
+    });
+  }
+
+  const formTeacher = document.getElementById("manage-form-teacher");
+  if (formTeacher) {
+    formTeacher.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const prev = state.teacherProfile || structuredClone(DEFAULT_DATA.teacherProfile);
+      state.teacherProfile = {
+        ...prev,
+        photo: pendingTeacherPhotoData !== null ? pendingTeacherPhotoData : prev.photo,
+        aboutMe: document.getElementById("input-teacher-about").value.trim() || prev.aboutMe,
+        education: parseTextareaLines("input-teacher-education", prev.education),
+        teachingMethods: parseTextareaLines("input-teacher-methods", prev.teachingMethods),
+        whatToExpect: parseTextareaLines("input-teacher-expect", prev.whatToExpect),
+        funFacts: parseTextareaLines("input-teacher-facts", prev.funFacts),
+        contactNote:
+          document.getElementById("input-teacher-contact-note").value.trim() || prev.contactNote,
+      };
+      pendingTeacherPhotoData = null;
+      saveState(state);
+      manageSavedNotice = {
+        message: "Meet Your Teacher page saved.",
+        targetTab: "about",
+        targetLabel: "View Meet Your Teacher →",
+      };
+      renderAll();
+    });
+  }
+
+  // 3. Assignments Manage
+  const currentQuarterSelect = document.getElementById("input-current-quarter");
+  if (currentQuarterSelect) {
+    currentQuarterSelect.addEventListener("change", (e) => {
+      const q = e.target.value;
+      const ov =
+        (state.quarterOverviews && state.quarterOverviews[q]) || DEFAULT_DATA.quarterOverviews[q];
+      document.getElementById("input-quarter-summary").value = ov ? ov.summary : "";
+    });
+  }
+
+  const formQuarter = document.getElementById("manage-form-quarter");
+  if (formQuarter) {
+    formQuarter.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const chosenQuarter = document.getElementById("input-current-quarter").value;
+      const summaryText = document.getElementById("input-quarter-summary").value.trim();
+      state.currentQuarter = chosenQuarter;
+      activeQuarter = chosenQuarter;
+      if (summaryText) {
+        if (!state.quarterOverviews) {
+          state.quarterOverviews = structuredClone(DEFAULT_DATA.quarterOverviews);
+        }
+        state.quarterOverviews[chosenQuarter] = {
+          ...(state.quarterOverviews[chosenQuarter] || DEFAULT_DATA.quarterOverviews[chosenQuarter]),
+          summary: summaryText,
+        };
+      }
+      saveState(state);
+      manageSavedNotice = {
+        message: `${chosenQuarter} focus saved.`,
+        targetTab: "assignments",
+        targetLabel: "View Assignments →",
+      };
+      renderAll();
+    });
+  }
+
+  const blankFileInput = document.getElementById("input-new-blank-file");
+  if (blankFileInput) {
+    blankFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      const statusEl = document.getElementById("blank-copy-status");
+      if (!file) return;
+      if (file.size > 1500000) {
+        alert("For files larger than 1.5 MB, please paste a Google Doc / Drive link instead.");
+        e.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingBlankCopyData = reader.result;
+        pendingBlankCopyName = file.name;
+        statusEl.style.display = "flex";
+        statusEl.textContent = `Attached blank copy: ${file.name}`;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const formAssignment = document.getElementById("manage-form-assignment");
+  if (formAssignment) {
+    formAssignment.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const newTitle = document.getElementById("input-new-assignment").value.trim();
+      const newQuarter = document.getElementById("input-new-quarter").value;
+      const newCategory = document.getElementById("input-new-category").value;
+      const newDueDate = document.getElementById("input-new-due").value;
+      const newPoints = Number(document.getElementById("input-new-points").value);
+      const newWhat = document.getElementById("input-new-what").value.trim();
+      const blankUrl = document.getElementById("input-new-blank-url").value.trim();
+      if (!newTitle) return;
+
+      state.assignments.push({
+        id: "custom-" + Date.now(),
+        title: newTitle,
+        quarter: newQuarter || activeQuarter,
+        category: newCategory || "Classwork",
+        dueDate: newDueDate || toIsoDate(TODAY_DATE),
+        points: Number.isFinite(newPoints) && newPoints >= 0 ? newPoints : 100,
+        status: "upcoming",
+        what: newWhat || "Added via Teacher Manage.",
+        required: "See class directions.",
+        example: "Ask Mr. Young if you need a model.",
+        blankCopyData: pendingBlankCopyData || "",
+        blankCopyName: pendingBlankCopyName || "",
+        blankCopyUrl: blankUrl || "",
+      });
+      activeQuarter = newQuarter || activeQuarter;
+      pendingBlankCopyData = "";
+      pendingBlankCopyName = "";
+      saveState(state);
+      manageSavedNotice = {
+        message: `Posted "${newTitle}" to ${activeQuarter}.`,
+        targetTab: "assignments",
+        targetLabel: "View Assignments →",
+      };
+      renderAll();
+    });
+  }
+
+  // 4. Weekly News Manage
+  const newsPhotoInput = document.getElementById("input-news-photo-file");
+  const newsPhotoUrlInput = document.getElementById("input-news-photo-url");
+  if (newsPhotoInput) {
+    newsPhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingNewsPhotoData = await compressImageFile(file);
+      if (newsPhotoUrlInput) newsPhotoUrlInput.value = "";
+      setImagePreviewBox("news-photo-preview", "news-photo-preview-img", pendingNewsPhotoData);
+    });
+  }
+  if (newsPhotoUrlInput) {
+    newsPhotoUrlInput.addEventListener("input", (e) => {
+      const url = e.target.value.trim();
+      if (url) {
+        pendingNewsPhotoData = "";
+        if (newsPhotoInput) newsPhotoInput.value = "";
+        setImagePreviewBox("news-photo-preview", "news-photo-preview-img", url);
+      } else if (!pendingNewsPhotoData) {
+        setImagePreviewBox("news-photo-preview", "news-photo-preview-img", "");
+      }
+    });
+  }
+
+  const clearNewsPhotoBtn = document.getElementById("clear-news-photo-btn");
+  if (clearNewsPhotoBtn) {
+    clearNewsPhotoBtn.addEventListener("click", () => {
+      pendingNewsPhotoData = "";
+      if (newsPhotoInput) newsPhotoInput.value = "";
+      if (newsPhotoUrlInput) newsPhotoUrlInput.value = "";
+      setImagePreviewBox("news-photo-preview", "news-photo-preview-img", "");
+    });
+  }
+
+  const formNews = document.getElementById("manage-form-news");
+  if (formNews) {
+    formNews.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("input-news-title").value.trim();
+      const publishDate = document.getElementById("input-news-date").value;
+      const body = document.getElementById("input-news-body").value.trim();
+      const photoUrl = newsPhotoUrlInput ? newsPhotoUrlInput.value.trim() : "";
+      const caption = document.getElementById("input-news-caption").value.trim();
+      if (!title || !body) return;
+
+      state.news.unshift({
+        id: "news-" + Date.now(),
+        date: publishDate ? formatDueDate(publishDate) : "This Week",
+        title,
+        body,
+        photo: pendingNewsPhotoData || photoUrl || "",
+        photoCaption: caption,
+      });
+
+      pendingNewsPhotoData = "";
+      saveState(state);
+      manageSavedNotice = {
+        message: `Published "${title}" to Weekly News.`,
+        targetTab: "news",
+        targetLabel: "View Weekly News →",
+      };
+      renderAll();
+    });
+  }
+
+  // 5. Calendar Manage
+  const formEvent = document.getElementById("manage-form-event");
+  if (formEvent) {
+    formEvent.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("input-event-title").value.trim();
+      const date = document.getElementById("input-event-date").value;
+      const endDate = document.getElementById("input-event-end-date").value;
+      const time = document.getElementById("input-event-time").value.trim();
+      const kind = document.getElementById("input-event-kind").value;
+      const note = document.getElementById("input-event-note").value.trim();
+      if (!title || !date) return;
+
+      state.events.push({
+        id: "ev-" + Date.now(),
+        date,
+        endDate: endDate && endDate >= date ? endDate : "",
+        time,
+        title,
+        kind,
+        note,
+      });
+      selectedCalendarDate = date;
+      saveState(state);
+      manageSavedNotice = {
+        message: `Added "${title}" to Calendar.`,
+        targetTab: "calendar",
+        targetLabel: "View Calendar →",
+      };
+      renderAll();
+    });
+  }
+
+  // 6. Parent Resources Manage
+  const formParents = document.getElementById("manage-form-parents");
+  if (formParents) {
+    formParents.addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.email = document.getElementById("input-parent-email").value.trim() || state.email;
+      state.conference =
+        document.getElementById("input-parent-conference").value.trim() || state.conference;
+      state.room = document.getElementById("input-parent-room").value.trim() || state.room;
+      state.tutoring =
+        document.getElementById("input-parent-tutoring").value.trim() || state.tutoring;
+
+      const currentPr = state.parentResources || structuredClone(DEFAULT_DATA.parentResources);
+      state.parentResources = {
+        ...currentPr,
+        contactIntro:
+          document.getElementById("input-parent-contact-intro").value.trim() ||
+          currentPr.contactIntro,
+        whatStudentsNeed: parseTextareaLines("input-parent-need", currentPr.whatStudentsNeed),
+        supportAtHome: parseTextareaLines("input-parent-home", currentPr.supportAtHome),
+        ifStudentNeedsHelp: parseTextareaLines("input-parent-help", currentPr.ifStudentNeedsHelp),
+        helpfulLinks: [
+          {
+            label: "District Calendar",
+            note: "Add district link",
+            url: document.getElementById("input-link-district").value.trim(),
+          },
+          {
+            label: "Student / Parent Portal",
+            note: "Add portal link",
+            url: document.getElementById("input-link-portal").value.trim(),
+          },
+          {
+            label: "Class Platform",
+            note: "Add platform link",
+            url: document.getElementById("input-link-platform").value.trim(),
+          },
+          {
+            label: "Library Resources",
+            note: "Add library link",
+            url: document.getElementById("input-link-library").value.trim(),
+          },
+          {
+            label: "School Contact Information",
+            note: "Add school contact link",
+            url: document.getElementById("input-link-school").value.trim(),
+          },
+        ],
+      };
+
+      saveState(state);
+      manageSavedNotice = {
+        message: "Parent Resources saved.",
+        targetTab: "parents",
+        targetLabel: "View Parent Resources →",
+      };
+      renderAll();
+    });
+  }
+
+  // 7. Access & Audit Manage
+  const addEmailForm = document.getElementById("manage-form-add-email");
+  if (addEmailForm) {
+    addEmailForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("input-authorized-email");
+      const newEmail = input.value.trim().toLowerCase();
+      if (!newEmail) return;
+      const list = getAuthorizedEmails();
+      if (!list.includes(newEmail)) {
+        state.authorizedEmails = [...list, newEmail];
+        saveState(state);
+        manageSavedNotice = {
+          message: `Added ${newEmail} to authorized admins.`,
+          targetTab: "home",
+          targetLabel: "View Home →",
+        };
+      }
+      renderAll();
+    });
+  }
+
+  root.querySelectorAll("[data-remove-email]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.removeEmail.toLowerCase();
+      const remaining = getAuthorizedEmails().filter((e) => e !== target);
+      if (!remaining.length) return;
+      state.authorizedEmails = remaining;
+      saveState(state);
+      renderMain();
+    });
+  });
+
+  const clearAuditBtn = document.getElementById("clear-audit-log-btn");
+  if (clearAuditBtn) {
+    clearAuditBtn.addEventListener("click", async () => {
+      if (isCloudEnabled() && teacherSession?.mode === "firebase") {
+        try {
+          const snap = await fbDb.collection("auditLog").get();
+          const batch = fbDb.batch();
+          snap.docs.forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
+        } catch (err) {
+          console.error("Failed to clear cloud audit log:", err);
+        }
+      }
+      state.auditLog = [];
+      saveState(state, true);
+      renderMain();
+    });
+  }
+
+  root.querySelectorAll("[data-delete-assignment]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.deleteAssignment;
+      state.assignments = state.assignments.filter((a) => a.id !== targetId);
+      saveState(state);
+      renderMain();
+    });
+  });
+
+  root.querySelectorAll("[data-delete-event]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.deleteEvent;
+      state.events = state.events.filter((ev, idx) => (ev.id || String(idx)) !== targetId);
+      saveState(state);
+      renderMain();
+    });
+  });
+}
+
+function setImagePreviewBox(boxId, imgId, src) {
+  const box = document.getElementById(boxId);
+  const img = document.getElementById(imgId);
+  if (!box || !img) return;
+  if (src) {
+    img.src = src;
+    box.classList.add("has-image");
+  } else {
+    img.removeAttribute("src");
+    box.classList.remove("has-image");
+  }
+}
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(reader.result);
+      img.onload = () => {
+        const maxWidth = 1200;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+let isHandlingPopupSignIn = false;
+
+async function handleGoogleSignIn() {
+  if (isCloudEnabled()) {
+    isHandlingPopupSignIn = true;
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const cred = await fbAuth.signInWithPopup(provider);
+      const user = cred.user;
+      const email = (user?.email || "").trim().toLowerCase();
+
+      // Verify authorization via Firestore Security Rules
+      try {
+        const accessRef = fbDb.collection("admin").doc("access");
+        const accessSnap = await accessRef.get();
+        if (!accessSnap.exists) {
+          await accessRef.set({ authorizedEmails: [email] });
+        }
+        const siteSnap = await fbDb.collection("site").doc("config").get();
+        if (!siteSnap.exists) {
+          state.authorizedEmails = [email];
+          await syncStateToCloud(state);
+        }
+
+        await writeCloudAuditEntry(email, user.displayName, "allowed", "Signed in via Google");
+        await loadCloudAdminData();
+        authDeniedMessage = "";
+        teacherSession = {
+          name: user.displayName || state.teacher,
+          email,
+          mode: "firebase",
+        };
+        saveSession(teacherSession);
+        renderAll();
+      } catch (permErr) {
+        await writeCloudAuditEntry(
+          email,
+          user?.displayName,
+          "denied",
+          "Unauthorized Google account tried to sign in"
+        );
+        await fbAuth.signOut();
+        teacherSession = null;
+        saveSession(null);
+        authDeniedMessage = `Access denied for "${email}". This attempt has been logged in the Admin Audit Log.`;
+        renderMain();
+      }
+    } catch (err) {
+      if (err?.code !== "auth/popup-closed-by-user") {
+        authDeniedMessage = err?.message || "Google Sign-In could not complete.";
+        renderMain();
+      }
+    } finally {
+      isHandlingPopupSignIn = false;
+    }
+    return;
+  }
+
+  // Local file:// preview fallback: tests typed email against authorizedEmails and logs attempts
+  const previewInput = document.getElementById("preview-login-email");
+  const emailToTest = previewInput ? previewInput.value.trim() : state.email;
+  attemptTeacherSignIn(emailToTest, state.teacher);
+}
+
+function initFirebase() {
+  if (!window.firebase || window.location.protocol === "file:") return;
+  try {
+    fbApp = window.firebase.apps?.length
+      ? window.firebase.app()
+      : window.firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth = window.firebase.auth();
+    fbDb = window.firebase.firestore();
+
+    loadCloudPublicData();
+
+    fbAuth.onAuthStateChanged(async (user) => {
+      if (isHandlingPopupSignIn) return;
+      if (!user) {
+        if (teacherSession?.mode === "firebase") {
+          teacherSession = null;
+          saveSession(null);
+          renderAll();
+        }
+        return;
+      }
+      try {
+        await fbDb.collection("admin").doc("access").get();
+        await loadCloudAdminData();
+        teacherSession = {
+          name: user.displayName || state.teacher,
+          email: (user.email || "").toLowerCase(),
+          mode: "firebase",
+        };
+        saveSession(teacherSession);
+        renderAll();
+      } catch {
+        // Not authorized; handled by sign-in flow
+      }
+    });
+  } catch (err) {
+    console.warn("Firebase init skipped:", err);
+  }
+}
+
+function renderAll() {
+  renderNav();
+  renderManageButtons();
+  renderMain();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const savedTheme =
+    localStorage.getItem(THEME_KEY) ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  applyTheme(savedTheme);
+  updateViewportBadge();
+  window.addEventListener("resize", () => {
+    updateViewportBadge();
+    positionDesktopNavIndicator();
+  });
+
+  if (window.location.hash === "#manage") {
+    currentTab = "manage";
+  }
+
+  initFirebase();
+  renderAll();
+
+  window.addEventListener("hashchange", () => {
+    if (window.location.hash === "#manage") {
+      goToManage();
+    }
+  });
+
+  const brandLink = document.querySelector(".brand");
+  if (brandLink) {
+    brandLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      navigateToTab("home");
+    });
+  }
+
+  document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
+
+  document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+    document.getElementById("mobile-nav").classList.toggle("is-open");
+  });
+
+  document.getElementById("header-manage-btn").addEventListener("click", () => goToManage());
+});

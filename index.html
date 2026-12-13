@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bernal Middle School • 8th Grade ELA/R</title>
+    <link rel="stylesheet" href="styles.css" />
+    <!-- Optional: Add Google Identity Services script below when deploying to a real URL -->
+    <!-- <script src="https://accounts.google.com/gsi/client" async defer></script> -->
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#home" class="brand">
+          <span class="brand-badge">ELA</span>
+          <span>Bernal • 8th Grade ELA/R</span>
+        </a>
+
+        <nav class="nav-pill" id="desktop-nav" aria-label="Primary"></nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-outline-sm"
+            id="theme-toggle-btn"
+            aria-label="Toggle dark mode"
+            title="Switch light/dark theme"
+          >
+            🌙 Dark
+          </button>
+          <button type="button" class="btn-outline-sm" id="header-manage-btn">
+            Manage
+          </button>
+          <button type="button" class="mobile-menu-toggle" id="mobile-menu-btn">
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <nav class="mobile-nav-drawer" id="mobile-nav" aria-label="Mobile"></nav>
+    </header>
+
+    <main class="main-content">
+      <div class="container" id="app-main"></div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Bernal Middle School • 8th Grade ELA/R</span>
+        <div class="footer-actions">
+          <span id="viewport-badge" class="section-sub"></span>
+        </div>
+      </div>
+    </footer>
+
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script defer src="app.js"></script>
+  </body>
+</html>
