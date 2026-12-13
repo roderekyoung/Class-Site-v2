@@ -3101,3 +3101,10 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
     position: static;
   }
 }
+
+@media (min-width: 760px) {
+  .mcard.wide .bullet-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 24px;
+  }
+}

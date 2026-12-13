@@ -1539,39 +1539,11 @@ function renderAbout() {
           ${renderBulletOrEmpty(p.whatToExpect)}
         </article>
 
-        <article class="mcard rise">
+        <article class="mcard wide rise">
           <div class="accent-bar" aria-hidden="true"></div>
           <span class="section-num-badge">05 • A Few Fun Facts</span>
           <h2 class="tidbit-title">Beyond the Gradebook</h2>
           ${renderBulletOrEmpty(p.funFacts)}
-        </article>
-
-        <article class="mcard rise">
-          <div class="accent-bar" aria-hidden="true"></div>
-          <span class="section-num-badge">06 • How to Contact Me</span>
-          <h2 class="tidbit-title">Let's Stay Connected</h2>
-          ${
-            p.contactNote
-              ? `<p class="tidbit-body" style="margin-bottom: 12px;">${escapeHtml(p.contactNote)}</p>`
-              : ""
-          }
-          <ul class="mini-list">
-            <li class="mini-list-item">
-              <div>
-                <div class="mini-item-name">Email</div>
-                <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
-              </div>
-              ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
-            </li>
-            <li class="mini-list-item">
-              <span class="mini-item-name">Tutoring</span>
-              <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
-            </li>
-            <li class="mini-list-item">
-              <span class="mini-item-name">Conference Period</span>
-              <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
-            </li>
-          </ul>
         </article>
       </section>
     </div>
