@@ -877,11 +877,13 @@ function updateScrollProgress() {
 }
 
 function renderManageButtons() {
-  const headerBtn = document.getElementById("header-manage-btn");
-  if (!headerBtn) return;
-  headerBtn.textContent = "Manage";
-  headerBtn.classList.toggle("is-active", currentTab === "manage");
-  headerBtn.style.borderColor = currentTab === "manage" ? "var(--gold)" : "";
+  ["header-manage-btn", "footer-manage-btn"].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.textContent = "Manage";
+    btn.classList.toggle("is-active", currentTab === "manage");
+    btn.style.borderColor = currentTab === "manage" ? "var(--gold)" : "";
+  });
 }
 
 function navigateToTab(nextTab) {
@@ -4095,7 +4097,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
 
-  document.getElementById("header-manage-btn").addEventListener("click", () => goToManage());
+  document.getElementById("header-manage-btn")?.addEventListener("click", () => goToManage());
+  document.getElementById("footer-manage-btn")?.addEventListener("click", () => goToManage());
 
   const modalCloseBtn = document.getElementById("assignment-modal-close-btn");
   if (modalCloseBtn) {

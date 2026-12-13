@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500;1,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=20261213c" />
+    <link rel="stylesheet" href="styles.css?v=20261213d" />
     <script>
       (function () {
         try {
@@ -37,6 +37,16 @@
 
     <header class="site-header" id="site-header">
       <div class="container header-inner">
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          id="mobile-menu-btn"
+          aria-label="Open menu"
+          aria-expanded="false"
+        >
+          ☰
+        </button>
+
         <a href="#home" class="brand" aria-label="Mr. Young 8th Grade ELAR Home">
           <span class="brand-badge" aria-hidden="true">ELA</span>
           <span class="brand-text">Bernal · 8th Grade ELAR</span>
@@ -99,16 +109,6 @@
           <button type="button" class="btn-outline-sm" id="header-manage-btn">
             Manage
           </button>
-
-          <button
-            type="button"
-            class="mobile-menu-toggle"
-            id="mobile-menu-btn"
-            aria-label="Open menu"
-            aria-expanded="false"
-          >
-            ☰
-          </button>
         </div>
       </div>
 
@@ -151,6 +151,9 @@
         <span>Bernal Middle School · Northside ISD · 8th Grade ELAR</span>
         <div class="footer-right">
           <span class="viewport-badge" id="viewport-badge">Layout: Standard</span>
+          <button type="button" class="btn-outline-sm mobile-footer-manage" id="footer-manage-btn">
+            Manage
+          </button>
         </div>
       </div>
     </footer>
@@ -158,6 +161,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script defer src="app.js?v=20261213c"></script>
+    <script defer src="app.js?v=20261213d"></script>
   </body>
 </html>
