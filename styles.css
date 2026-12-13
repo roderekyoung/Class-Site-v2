@@ -2200,16 +2200,44 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
   box-shadow: var(--shadow-sm);
 }
 
-.rlist li {
+.rlist > li {
   display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 12px;
-  padding: 20px 26px;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 16px;
+  padding: 24px 28px;
   border-bottom: 1px solid var(--line);
+  align-items: start;
 }
 
-.rlist li:last-child {
+.rlist > li:last-child {
   border-bottom: 0;
+}
+
+.parent-sec-body {
+  min-width: 0;
+}
+
+.rlist .mini-list {
+  padding-left: 0 !important;
+  list-style: none;
+  margin-top: 10px;
+}
+
+.rlist .mini-list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rlist .bullet-list li {
+  display: list-item;
+  padding: 0;
+  border: 0;
 }
 
 .rn {
@@ -2879,7 +2907,114 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
   border-radius: 14px;
 }
 
+/* Calendar Pushpin Sticky Notes (Design 1 Annotated Page Concept) */
+.cal-leg .k-assignment { background: #ffe777; }
+.cal-leg .k-test { background: #ffb3a7; }
+.cal-leg .k-event { background: #a8dcc4; }
+.cal-leg .k-deadline { background: #b9c7ff; }
+.cal-leg .k-noschool { background: #d9d6cf; }
+
+.cal-pin-note {
+  position: relative;
+  --r: -0.8deg;
+  --pc: #ffe777;
+  background: var(--pc);
+  color: #26200b;
+  font-size: 11.5px;
+  line-height: 1.28;
+  font-weight: 600;
+  padding: 10px 8px 6px;
+  margin-top: 5px;
+  border-radius: 3px 3px 9px 3px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.28);
+  transform: rotate(var(--r));
+  text-align: left;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s;
+  animation: pinDrop 0.65s calc(var(--k, 0) * 45ms + 0.06s) cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+
+.cal-pin-note::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  margin-left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a80, #c62828 65%);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+.cal-pin-note:hover {
+  transform: rotate(0deg) translateY(-2px);
+  z-index: 2;
+}
+
+.cal-pin-note.t-assignment { --pc: #ffe777; }
+.cal-pin-note.t-test { --pc: #ffb3a7; }
+.cal-pin-note.t-event { --pc: #a8dcc4; }
+.cal-pin-note.t-deadline { --pc: #b9c7ff; }
+.cal-pin-note.t-noschool { --pc: #d9d6cf; }
+
+.cal-pin-note.ev {
+  padding: 12px 12px 10px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.cal-pin-note.ev small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(38, 32, 11, 0.72);
+}
+
+.cal-pin-note.near {
+  box-shadow: 0 0 0 2px var(--gold2), 0 0 18px rgba(197, 179, 88, 0.55);
+}
+
+@keyframes pinDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) rotate(calc(var(--r) + 6deg));
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) rotate(var(--r));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--r));
+  }
+}
+
+/* Interactive Weekly News cards */
+.ncard {
+  cursor: pointer;
+}
+
+.news-read-more {
+  margin-top: 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold2);
+}
+
+.news-modal-copy {
+  white-space: pre-line;
+  font-size: 1rem;
+  line-height: 1.68;
+  color: var(--ink);
+}
+
 @media (max-width: 640px) {
+  .rlist > li {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 18px 18px;
+  }
   .hero-cards-stack {
     grid-template-columns: 1fr;
   }

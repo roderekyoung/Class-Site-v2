@@ -1594,8 +1594,16 @@ function renderNews() {
       <div class="two-col-grid">
         ${chronologicalNews
           .map(
-            (n) => `
-              <article class="ncard rise">
+            (n, idx) => {
+              const newsId = n.id || `news-idx-${idx}`;
+              return `
+              <article
+                class="ncard rise"
+                role="button"
+                tabindex="0"
+                aria-label="Open full Weekly News post: ${escapeHtml(n.title)}"
+                data-open-news-modal="${escapeHtml(newsId)}"
+              >
                 <div class="news-card-top">
                   <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(formatDueDate(n.date))}</span>
                 </div>
@@ -1614,9 +1622,11 @@ function renderNews() {
                 <div>
                   <h2 class="tidbit-title">${escapeHtml(n.title)}</h2>
                   <p class="tidbit-body">${escapeHtml(n.body)}</p>
+                  <div class="news-read-more">Click to read full details →</div>
                 </div>
               </article>
-            `
+            `;
+            }
           )
           .join("")}
       </div>
@@ -1843,12 +1853,20 @@ function renderCalendar() {
                         <div class="cal-items">
                           ${dayEvents
                             .slice(0, 3)
-                            .map((ev) => `
-                              <div class="cal-pill t-${escapeHtml(ev.kind)}" title="${escapeHtml(ev.title)}">
-                                <span class="cal-dot" aria-hidden="true"></span>
-                                <span class="cal-ptitle">${escapeHtml(ev.title)}</span>
-                              </div>
-                            `)
+                            .map((ev, evIdx) => {
+                              const urgentClass = isDueWithin48Hours(ev.date, ev.kind) ? "near" : "";
+                              const tilts = ["-1.4deg", "1.1deg", "-0.6deg"];
+                              const tilt = tilts[evIdx % tilts.length];
+                              return `
+                                <div
+                                  class="cal-pin-note t-${escapeHtml(ev.kind)} ${urgentClass}"
+                                  style="--r:${tilt};--k:${evIdx}"
+                                  title="${escapeHtml(ev.title)}"
+                                >
+                                  <span class="cal-ptitle">${escapeHtml(ev.title)}</span>
+                                </div>
+                              `;
+                            })
                             .join("")}
                           ${
                             dayEvents.length > 3
@@ -1911,12 +1929,15 @@ function renderCalendar() {
                         ${
                           dayEvents.length
                             ? dayEvents
-                                .map((ev) => {
+                                .map((ev, evIdx) => {
                                   const urgent = isDueWithin48Hours(ev.date, ev.kind);
                                   const interactive = ev.source === "assignment";
+                                  const tilts = ["-1deg", "0.9deg", "-0.5deg"];
+                                  const tilt = tilts[evIdx % tilts.length];
                                   return `
                                     <div
-                                      class="ev t-${escapeHtml(ev.kind)} ${urgent ? "near" : ""} ${interactive ? "is-clickable" : ""}"
+                                      class="ev cal-pin-note t-${escapeHtml(ev.kind)} ${urgent ? "near" : ""} ${interactive ? "is-clickable" : ""}"
+                                      style="--r:${tilt};--k:${evIdx}"
                                       ${interactive ? `tabindex="0" role="button" data-open-assignment-modal="${escapeHtml(ev.id)}"` : ""}
                                     >
                                       ${escapeHtml(ev.title)}${urgent ? ` · Due < 48h` : ""}
@@ -2103,16 +2124,14 @@ function renderParents() {
                       (sec) => `
                         <li
                           id="${sec.id}"
-                          class="parent-section-card ${activeSpotlightSection === sec.id ? "is-spotlighted" : ""}"
+                          class="${activeSpotlightSection === sec.id ? "is-spotlighted" : ""}"
                         >
-                          <div class="parent-section-header">
-                            <span class="parent-section-num" aria-hidden="true">${sec.num}</span>
-                            <div>
-                              <span class="tidbit-tag" style="margin-bottom:2px;">${escapeHtml(sec.tag)}</span>
-                              <h2>${escapeHtml(sec.title)}</h2>
-                            </div>
+                          <span class="rn" aria-hidden="true">${sec.num}</span>
+                          <div class="parent-sec-body">
+                            <span class="tidbit-tag" style="margin-bottom:4px;">${escapeHtml(sec.tag)}</span>
+                            <h2>${escapeHtml(sec.title)}</h2>
+                            ${sec.bodyHtml}
                           </div>
-                          ${sec.bodyHtml}
                         </li>
                       `
                     )
@@ -2121,25 +2140,23 @@ function renderParents() {
                     wishListItems.length || wishlistUrl
                       ? `<li
                           id="pr-wishlist"
-                          class="wish parent-section-card ${activeSpotlightSection === "pr-wishlist" ? "is-spotlighted" : ""}"
+                          class="wish ${activeSpotlightSection === "pr-wishlist" ? "is-spotlighted" : ""}"
                         >
-                          <div class="parent-section-header">
-                            <span class="parent-section-num" aria-hidden="true">+</span>
-                            <div>
-                              <span class="tidbit-tag" style="margin-bottom:2px;">Optional Support</span>
-                              <h2>Classroom Wish List</h2>
-                            </div>
+                          <span class="rn" aria-hidden="true">+</span>
+                          <div class="parent-sec-body">
+                            <span class="tidbit-tag" style="margin-bottom:4px;">Optional Support</span>
+                            <h2>Classroom Wish List</h2>
+                            ${wishListItems.length ? renderBulletOrEmpty(wishListItems) : ""}
+                            ${
+                              wishlistUrl
+                                ? `<div style="margin-top: 14px;">
+                                    <a class="btn p" href="${escapeHtml(wishlistUrl)}" target="_blank" rel="noopener noreferrer">
+                                      Open Amazon Classroom Wishlist ↗
+                                    </a>
+                                  </div>`
+                                : ""
+                            }
                           </div>
-                          ${wishListItems.length ? renderBulletOrEmpty(wishListItems) : ""}
-                          ${
-                            wishlistUrl
-                              ? `<div style="margin-top: 14px;">
-                                  <a class="btn p" href="${escapeHtml(wishlistUrl)}" target="_blank" rel="noopener noreferrer">
-                                    Open Amazon Classroom Wishlist ↗
-                                  </a>
-                                </div>`
-                              : ""
-                          }
                         </li>`
                       : ""
                   }
@@ -2278,6 +2295,70 @@ function openAssignmentModal(assignmentId, triggerEl) {
   if (closeBtn) closeBtn.focus();
 }
 
+function openNewsModal(newsId, triggerEl) {
+  const sortedNews = [...(state.news || [])].sort((a, b) =>
+    String(b.date || "").localeCompare(String(a.date || ""))
+  );
+  const post =
+    sortedNews.find((n, idx) => (n.id || `news-idx-${idx}`) === newsId) || sortedNews[0];
+  const backdrop = document.getElementById("assignment-modal-backdrop");
+  const titleEl = document.getElementById("assignment-modal-title");
+  const typeEl = document.getElementById("assignment-modal-type");
+  const bodyEl = document.getElementById("assignment-modal-body");
+  const closeBtn = document.getElementById("assignment-modal-close-btn");
+  if (!post || !backdrop || !titleEl || !typeEl || !bodyEl) return;
+
+  activeModalTriggerEl = triggerEl || document.activeElement;
+  openModalAssignmentId = newsId;
+  typeEl.className = "type-pill type-classwork";
+  typeEl.textContent = post.date ? formatDueDate(post.date) : "Weekly News";
+  titleEl.textContent = post.title;
+
+  const mediaCol = post.photo
+    ? `<div class="doc">
+         <div class="strip-kicker">Classroom Photo / Flyer</div>
+         <img src="${escapeHtml(post.photo)}" alt="${escapeHtml(post.photoCaption || post.title)}" />
+         ${post.photoCaption ? `<p class="tidbit-body" style="margin-top:8px;">${escapeHtml(post.photoCaption)}</p>` : ""}
+       </div>`
+    : `<div class="doc">
+         <div class="strip-kicker">The ELAR Weekly Dispatch</div>
+         <div class="none">
+           <strong style="display:block;color:var(--gold2);margin-bottom:6px;">${escapeHtml(state.school)}</strong>
+           ${escapeHtml(state.teacher)} • ${escapeHtml(state.currentQuarter || activeQuarter)}
+         </div>
+       </div>`;
+
+  bodyEl.innerHTML = `
+    <div class="mbody">
+      ${mediaCol}
+      <div class="modal-info-col">
+        <div class="facts">
+          <div>
+            <small>Published</small>
+            <b>${escapeHtml(formatDueDate(post.date))}</b>
+          </div>
+          <div>
+            <small>Author</small>
+            <b>${escapeHtml(state.teacher)}</b>
+          </div>
+          <div>
+            <small>Quarter</small>
+            <b>${escapeHtml(state.currentQuarter || activeQuarter)}</b>
+          </div>
+        </div>
+        <div class="about">
+          <h4>Full Weekly Update</h4>
+          <p class="news-modal-copy">${escapeHtml(post.body || "")}</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  backdrop.hidden = false;
+  backdrop.classList.add("is-open");
+  if (closeBtn) closeBtn.focus();
+}
+
 function closeAssignmentModal() {
   const backdrop = document.getElementById("assignment-modal-backdrop");
   if (!backdrop || backdrop.hidden) return;
@@ -2392,6 +2473,18 @@ function renderMain() {
         }
       });
     }
+  });
+
+  root.querySelectorAll("[data-open-news-modal]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      openNewsModal(trigger.dataset.openNewsModal, trigger);
+    });
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openNewsModal(trigger.dataset.openNewsModal, trigger);
+      }
+    });
   });
 
   root.querySelectorAll("[data-sticky-id]").forEach((btn) => {
