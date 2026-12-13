@@ -335,14 +335,36 @@ function loadState() {
   }
 }
 
-function saveState(data, skipCloudSync = false) {
+function stripUndefined(value) {
+  if (Array.isArray(value)) return value.map(stripUndefined);
+  if (value && typeof value === "object") {
+    const out = {};
+    Object.keys(value).forEach((k) => {
+      if (value[k] !== undefined) out[k] = stripUndefined(value[k]);
+    });
+    return out;
+  }
+  return value === undefined ? null : value;
+}
+
+async function saveState(data, skipCloudSync = false) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   if (!skipCloudSync && isCloudEnabled() && teacherSession && teacherSession.mode === "firebase") {
-    return syncStateToCloud(data).catch((err) => {
+    if (!fbAuth?.currentUser) {
+      manageSyncError = "Your Google sign-in expired. Please sign out and sign back in.";
+      return;
+    }
+    isSyncingToCloud = true;
+    try {
+      await syncStateToCloud(data);
+      manageSyncError = "";
+    } catch (err) {
       console.error("Cloud sync failed:", err);
-    });
+      manageSyncError = `Cloud sync failed (${err?.code || err?.message || "unknown error"}). Changes are saved locally on this device only.`;
+    } finally {
+      isSyncingToCloud = false;
+    }
   }
-  return Promise.resolve();
 }
 
 async function syncCollection(colName, items, idFn) {
@@ -354,7 +376,7 @@ async function syncCollection(colName, items, idFn) {
   items.forEach((item, index) => {
     const docId = String(idFn(item, index));
     currentIds.add(docId);
-    batch.set(colRef.doc(docId), { ...item, id: docId, sortIndex: index });
+    batch.set(colRef.doc(docId), stripUndefined({ ...item, id: docId, sortIndex: index }));
   });
 
   existingSnap.docs.forEach((docSnap) => {
@@ -369,25 +391,25 @@ async function syncCollection(colName, items, idFn) {
 
 async function syncStateToCloud(data) {
   if (!isCloudEnabled()) return;
-  const configPayload = {
-    school: data.school,
-    room: data.room,
-    teacher: data.teacher,
-    email: data.email,
-    conference: data.conference,
-    tutoring: data.tutoring,
-    nowReading: data.nowReading,
-    nowReadingDetail: data.nowReadingDetail,
+  const configPayload = stripUndefined({
+    school: data.school ?? "",
+    room: data.room ?? "",
+    teacher: data.teacher ?? "",
+    email: data.email ?? "",
+    conference: data.conference ?? "",
+    tutoring: data.tutoring ?? "",
+    nowReading: data.nowReading ?? "",
+    nowReadingDetail: data.nowReadingDetail ?? "",
     homePhoto: data.homePhoto || "",
     currentQuarter: data.currentQuarter || "2nd Nine Weeks",
-    pinnedNote: data.pinnedNote,
-    weeklyFocus: data.weeklyFocus,
-    wordOfWeek: data.wordOfWeek,
-    reminders: data.reminders,
-    teacherProfile: data.teacherProfile,
-    parentResources: data.parentResources,
-    quarterOverviews: data.quarterOverviews,
-  };
+    pinnedNote: data.pinnedNote ?? "",
+    weeklyFocus: data.weeklyFocus ?? "",
+    wordOfWeek: data.wordOfWeek || DEFAULT_DATA.wordOfWeek,
+    reminders: data.reminders || [],
+    teacherProfile: data.teacherProfile || DEFAULT_DATA.teacherProfile,
+    parentResources: data.parentResources || DEFAULT_DATA.parentResources,
+    quarterOverviews: data.quarterOverviews || DEFAULT_DATA.quarterOverviews,
+  });
 
   await fbDb.collection("site").doc("config").set(configPayload);
   await fbDb
@@ -404,14 +426,89 @@ async function syncStateToCloud(data) {
   await syncCollection("events", data.events || [], (ev, idx) => ev.id || `ev-${idx}`);
 }
 
+function applyCloudUpdateAndRender() {
+  saveState(state, true);
+  if (currentTab !== "manage") {
+    renderAll();
+  }
+}
+
+function subscribeCloudPublicData() {
+  if (!isCloudEnabled()) return;
+
+  fbDb.collection("site").doc("config").onSnapshot(
+    (snap) => {
+      if (isSyncingToCloud || !snap.exists) return;
+      const cfg = snap.data();
+      state = { ...state, ...cfg };
+      activeQuarter = state.currentQuarter || activeQuarter;
+      applyCloudUpdateAndRender();
+    },
+    (err) => console.warn("Site config listener error:", err)
+  );
+
+  fbDb.collection("assignments").onSnapshot(
+    (snap) => {
+      if (isSyncingToCloud || snap.empty && !cloudSyncedIds.assignments.size) {
+        if (snap.empty && cloudSyncedIds.assignments.size) {
+          state.assignments = [];
+          cloudSyncedIds.assignments = new Set();
+          applyCloudUpdateAndRender();
+        }
+        return;
+      }
+      state.assignments = snap.docs
+        .map((d) => d.data())
+        .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+      cloudSyncedIds.assignments = new Set(snap.docs.map((d) => d.id));
+      applyCloudUpdateAndRender();
+    },
+    (err) => console.warn("Assignments listener error:", err)
+  );
+
+  fbDb.collection("news").onSnapshot(
+    (snap) => {
+      if (isSyncingToCloud) return;
+      if (snap.empty && !cloudSyncedIds.news.size) return;
+      state.news = snap.docs
+        .map((d) => d.data())
+        .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+      cloudSyncedIds.news = new Set(snap.docs.map((d) => d.id));
+      applyCloudUpdateAndRender();
+    },
+    (err) => console.warn("News listener error:", err)
+  );
+
+  fbDb.collection("events").onSnapshot(
+    (snap) => {
+      if (isSyncingToCloud) return;
+      if (snap.empty && !cloudSyncedIds.events.size) return;
+      state.events = snap.docs
+        .map((d) => d.data())
+        .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+      cloudSyncedIds.events = new Set(snap.docs.map((d) => d.id));
+      applyCloudUpdateAndRender();
+    },
+    (err) => console.warn("Events listener error:", err)
+  );
+}
+
 async function loadCloudPublicData() {
   if (!isCloudEnabled()) return;
   try {
     const [configSnap, assignSnap, newsSnap, eventsSnap] = await Promise.all([
-      fbDb.collection("site").doc("config").get(),
-      fbDb.collection("assignments").get(),
-      fbDb.collection("news").get(),
-      fbDb.collection("events").get(),
+      fbDb.collection("site").doc("config").get({ source: "server" }).catch(() =>
+        fbDb.collection("site").doc("config").get()
+      ),
+      fbDb.collection("assignments").get({ source: "server" }).catch(() =>
+        fbDb.collection("assignments").get()
+      ),
+      fbDb.collection("news").get({ source: "server" }).catch(() =>
+        fbDb.collection("news").get()
+      ),
+      fbDb.collection("events").get({ source: "server" }).catch(() =>
+        fbDb.collection("events").get()
+      ),
     ]);
 
     if (configSnap.exists) {
@@ -434,7 +531,7 @@ async function loadCloudPublicData() {
       cloudSyncedIds.events = new Set(eventsSnap.docs.map((d) => d.id));
       activeQuarter = state.currentQuarter || activeQuarter;
       saveState(state, true);
-      renderAll();
+      if (currentTab !== "manage") renderAll();
     }
   } catch (err) {
     console.warn("Could not load Firestore public data:", err);
@@ -499,7 +596,9 @@ let assignmentCategory = "All";
 let expandedAssignmentId = null;
 let activeManageTab = "home";
 let manageSavedNotice = null;
+let manageSyncError = "";
 let authDeniedMessage = "";
+let isSyncingToCloud = false;
 let pendingTransitionDir = null; // "left" | "right" | null
 let pendingHomePhotoData = null;
 
@@ -2250,6 +2349,11 @@ function renderManage() {
         </p>
       </div>
       <div class="hero-cta-row">
+        ${
+          teacherSession.mode === "firebase"
+            ? `<button type="button" class="btn-outline-sm" id="force-sync-btn">↻ Sync to Cloud</button>`
+            : ""
+        }
         <button type="button" class="btn-outline-sm" data-tab="${escapeHtml(previousTab || "home")}">
           ← Back to Site
         </button>
@@ -2258,7 +2362,13 @@ function renderManage() {
     </div>
 
     ${
-      manageSavedNotice
+      manageSyncError
+        ? `<div class="auth-error-box" style="margin-bottom: 16px;" role="alert">${escapeHtml(manageSyncError)}</div>`
+        : ""
+    }
+
+    ${
+      manageSavedNotice && !manageSyncError
         ? `<div class="manage-save-banner">
             <span>✓ ${escapeHtml(manageSavedNotice.message)}</span>
             <button type="button" class="btn-outline-sm" data-tab="${escapeHtml(manageSavedNotice.targetTab)}">
@@ -2294,8 +2404,24 @@ function bindManagePageEvents(root) {
         }
       }
       teacherSession = null;
+      manageSyncError = "";
       saveSession(null);
       renderAll();
+    });
+  }
+
+  const forceSyncBtn = document.getElementById("force-sync-btn");
+  if (forceSyncBtn) {
+    forceSyncBtn.addEventListener("click", async () => {
+      await saveState(state);
+      if (!manageSyncError) {
+        manageSavedNotice = {
+          message: "All local changes synced to Firebase Cloud.",
+          targetTab: previousTab || "home",
+          targetLabel: "View Site →",
+        };
+      }
+      renderMain();
     });
   }
 
@@ -2859,12 +2985,14 @@ function initFirebase() {
     fbAuth = window.firebase.auth();
     fbDb = window.firebase.firestore();
 
-    loadCloudPublicData();
+    loadCloudPublicData().then(() => {
+      subscribeCloudPublicData();
+    });
 
     fbAuth.onAuthStateChanged(async (user) => {
       if (isHandlingPopupSignIn) return;
       if (!user) {
-        if (teacherSession?.mode === "firebase") {
+        if (teacherSession) {
           teacherSession = null;
           saveSession(null);
           renderAll();
