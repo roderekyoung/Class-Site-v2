@@ -1,5 +1,5 @@
 const STORAGE_KEY = "bernal_elar_demo_v7";
-const THEME_KEY = "bernal_elar_theme";
+const THEME_KEY = "bernal_elar_theme_v1";
 const AUTH_KEY = "bernal_elar_teacher_session";
 
 const NINE_WEEKS = [
@@ -143,6 +143,7 @@ const DEFAULT_DATA = {
       "3×3 pastel sticky notes for novel annotations",
       "Standard #2 pencils and highlighters",
     ],
+    wishlistUrl: "https://www.amazon.com/hz/wishlist/ls/XVETXXFGBBTS",
   },
   quarterOverviews: {
     "1st Nine Weeks": {
@@ -639,18 +640,36 @@ let weekStart = getSundayOfWeek(TODAY_DATE);
 let biweeklyStart = getSundayOfWeek(TODAY_DATE);
 let selectedCalendarDate = toIsoDate(TODAY_DATE);
 
+// Northside ISD 2026-2027 Academic Calendar (approved 12/09/25), from nisd.net/schools/calendars
 const NISD_2026_2027_CALENDAR = [
-  { id: "nisd-1", date: "2026-08-10", title: "NISD First Day of School", kind: "event", note: "Northside ISD 2026–2027 school year begins" },
-  { id: "nisd-2", date: "2026-09-07", title: "Labor Day — No School (NISD)", kind: "noschool", note: "Northside ISD District Holiday" },
-  { id: "nisd-3", date: "2026-10-13", title: "Student Holiday / Teacher Planning (NISD)", kind: "noschool", note: "No school for students" },
-  { id: "nisd-4", date: "2026-11-03", title: "Staff Development — No School (NISD)", kind: "noschool", note: "No school for students" },
-  { id: "nisd-5", date: "2026-11-23", endDate: "2026-11-27", title: "Thanksgiving Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
-  { id: "nisd-6", date: "2026-12-21", endDate: "2027-01-01", title: "Winter Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
-  { id: "nisd-7", date: "2027-01-04", title: "Student Holiday / Teacher Planning (NISD)", kind: "noschool", note: "No school for students" },
-  { id: "nisd-8", date: "2027-02-16", title: "Student Holiday / Staff Development (NISD)", kind: "noschool", note: "No school for students (weather makeup reserve)" },
-  { id: "nisd-9", date: "2027-03-08", endDate: "2027-03-12", title: "Spring Break — No School (NISD)", kind: "noschool", note: "Northside ISD Holiday" },
-  { id: "nisd-10", date: "2027-05-26", title: "NISD Last Day of School", kind: "event", note: "Final day of the 2026–2027 NISD school year" },
-];
+  { date: "2026-08-03", endDate: "2026-08-07", kind: "noschool", title: "Teacher work days", note: "Professional days for staff before the first day of school." },
+  { date: "2026-08-10", kind: "event", title: "First day of school", note: "1st grading period and 1st semester begin." },
+  { date: "2026-09-07", kind: "noschool", title: "Labor Day (no school)", note: "Northside ISD Holiday" },
+  { date: "2026-10-08", kind: "deadline", title: "1st grading period ends" },
+  { date: "2026-10-09", kind: "noschool", title: "Student holiday", note: "Student holiday / teacher exchange day." },
+  { date: "2026-10-12", kind: "noschool", title: "Student holiday", note: "Student holiday / teacher exchange day." },
+  { date: "2026-10-13", kind: "noschool", title: "Student holiday · 2nd grading period begins", note: "Student holiday / teacher planning day. 2nd grading period begins." },
+  { date: "2026-11-03", kind: "noschool", title: "Student holiday", note: "Student holiday / staff development." },
+  { date: "2026-11-23", endDate: "2026-11-27", kind: "noschool", title: "Thanksgiving break", note: "Northside ISD Holiday" },
+  { date: "2026-12-18", kind: "deadline", title: "2nd grading period & 1st semester end" },
+  { date: "2026-12-21", endDate: "2027-01-01", kind: "noschool", title: "Winter break", note: "Northside ISD Holiday" },
+  { date: "2027-01-04", kind: "noschool", title: "Student holiday · 3rd grading period & 2nd semester begin", note: "Student holiday / teacher planning day. 3rd grading period and 2nd semester begin." },
+  { date: "2027-01-18", kind: "noschool", title: "Martin Luther King Jr. Day (no school)" },
+  { date: "2027-02-12", kind: "noschool", title: "Holiday (Presidents' Day weekend, no school)" },
+  { date: "2027-02-15", kind: "noschool", title: "Presidents' Day (no school)" },
+  { date: "2027-02-16", kind: "noschool", title: "Bad weather makeup day / student holiday", note: "Bad weather makeup day if needed; otherwise a student holiday / staff development day." },
+  { date: "2027-03-05", kind: "deadline", title: "3rd grading period ends" },
+  { date: "2027-03-08", endDate: "2027-03-12", kind: "noschool", title: "Spring break", note: "Northside ISD Holiday" },
+  { date: "2027-03-15", kind: "noschool", title: "Student holiday · 4th grading period begins", note: "Student holiday / teacher planning day. 4th grading period begins." },
+  { date: "2027-03-26", kind: "noschool", title: "Good Friday (no school)" },
+  { date: "2027-03-29", kind: "noschool", title: "Easter Monday (no school)" },
+  { date: "2027-04-23", kind: "noschool", title: "Battle of Flowers holiday (no school)" },
+  { date: "2027-05-26", kind: "event", title: "Last day of school", note: "4th grading period and 2nd semester end." },
+  { date: "2027-05-27", kind: "event", title: "Teacher work day" },
+  { date: "2027-05-31", kind: "noschool", title: "Memorial Day (no school)" },
+  { date: "2027-06-18", kind: "noschool", title: "Juneteenth observed (no school)" },
+  { date: "2027-07-05", kind: "noschool", title: "Independence Day observed (no school)" },
+].map((e, i) => ({ id: "nisd-" + i, ...e }));
 
 function toIsoDate(d) {
   const y = d.getFullYear();
@@ -699,33 +718,157 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-function applyTheme(theme) {
-  const next = theme === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem(THEME_KEY, next);
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerpNum = (a, b, t) => a + (b - a) * t;
+const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+let eclipseProgress = 0; // 0 = dark (moon), 1 = light (sun)
+let eclipseRafId = 0;
+
+function setEclipseVisual(u) {
+  const tt = document.getElementById("theme-toggle-btn");
+  if (!tt) return;
+  eclipseProgress = u;
+  tt.style.setProperty("--p", u.toFixed(4));
+  const glow = Math.sin(Math.PI * u);
+  tt.style.setProperty("--g", glow.toFixed(4));
+
+  const icon = tt.querySelector(".tt-icon");
+  if (icon) {
+    const MOON = [255, 246, 220];
+    const SUN = [74, 53, 18];
+    const rgb = MOON.map((m, i) => Math.round(lerpNum(m, SUN[i], u)));
+    icon.style.color = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  }
+
+  const cut = document.getElementById("ttcut");
+  const disc = document.getElementById("ttdisc");
+  const g = document.getElementById("ttg");
+  const rays = document.querySelectorAll("#ttrays [data-r]");
+
+  if (cut) {
+    cut.setAttribute("cx", lerpNum(16.5, 26.5, u).toFixed(2));
+    cut.setAttribute("cy", lerpNum(7.5, 2.5, u).toFixed(2));
+    cut.setAttribute("r", lerpNum(5.8, 0, clamp01(u * 1.15)).toFixed(2));
+  }
+  if (disc) {
+    disc.setAttribute("r", lerpNum(6.5, 4.9, u).toFixed(2));
+  }
+  if (g) {
+    g.setAttribute("transform", `rotate(${(u * 90).toFixed(1)} 12 12)`);
+  }
+  rays.forEach((line, idx) => {
+    const start = 0.32 + idx * 0.035;
+    const rp = clamp01((u - start) / (1 - start));
+    line.style.opacity = rp.toFixed(3);
+    line.setAttribute("y1", lerpNum(4.5, 1.4, rp).toFixed(2));
+    line.setAttribute("y2", lerpNum(4.8, 3.8, rp).toFixed(2));
+  });
+}
+
+function animateEclipseTo(target) {
+  if (eclipseRafId) cancelAnimationFrame(eclipseRafId);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setEclipseVisual(target);
+    return;
+  }
+  const startVal = eclipseProgress;
+  const startTime = performance.now();
+  const DUR = 1400;
+  const tick = (now) => {
+    const raw = clamp01((now - startTime) / DUR);
+    const eased = easeOutExpo(raw);
+    setEclipseVisual(lerpNum(startVal, target, eased));
+    if (raw < 1) {
+      eclipseRafId = requestAnimationFrame(tick);
+    } else {
+      eclipseRafId = 0;
+    }
+  };
+  eclipseRafId = requestAnimationFrame(tick);
+}
+
+function applyTheme(theme, withSweep = false) {
+  const next = theme === "light" ? "light" : "dark";
+  const targetU = next === "light" ? 1 : 0;
+  const root = document.documentElement;
   const btn = document.getElementById("theme-toggle-btn");
-  if (btn) {
-    btn.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
-    btn.setAttribute("aria-checked", next === "dark" ? "true" : "false");
+
+  const commit = () => {
+    root.setAttribute("data-theme", next);
+    localStorage.setItem(THEME_KEY, next);
+    if (btn) {
+      btn.setAttribute("aria-checked", next === "dark" ? "true" : "false");
+    }
+  };
+
+  if (!withSweep) {
+    commit();
+    setEclipseVisual(targetU);
+    return;
+  }
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced && typeof document.startViewTransition === "function") {
+    root.setAttribute("data-sweep", next === "light" ? "rtl" : "ltr");
+    root.classList.add("theme-vt");
+    const bar = document.createElement("div");
+    bar.className = "sweepbar";
+    document.body.appendChild(bar);
+    const vt = document.startViewTransition(() => {
+      commit();
+    });
+    animateEclipseTo(targetU);
+    vt.finished.finally(() => {
+      root.classList.remove("theme-vt");
+      root.removeAttribute("data-sweep");
+      bar.remove();
+    });
+  } else {
+    root.classList.add("theme-fade");
+    commit();
+    animateEclipseTo(targetU);
+    setTimeout(() => root.classList.remove("theme-fade"), 700);
   }
 }
 
-function updateViewportBadge() {
-  const badge = document.getElementById("viewport-badge");
-  if (!badge) return;
-  const ratio = window.innerWidth / Math.max(window.innerHeight, 1);
-  const mode =
-    window.innerWidth >= 1680 || (ratio >= 1.9 && window.innerWidth >= 1400)
-      ? "21:9 Ultrawide"
-      : "Standard / 16:9";
-  badge.textContent = `Layout: ${mode}`;
+function sweepClockHand() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const line = document.querySelector(".clockhand .line");
+  const head = document.querySelector(".clockhand .head");
+  if (!line || !head) return;
+  line.animate(
+    [
+      { transform: "scaleX(0)", opacity: 0.9 },
+      { transform: "scaleX(1)", opacity: 1 },
+      { transform: "scaleX(1)", opacity: 0 },
+    ],
+    { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
+  );
+  head.animate(
+    [
+      { left: "0%", opacity: 0.95 },
+      { left: "100%", opacity: 1 },
+      { left: "100%", opacity: 0 },
+    ],
+    { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
+  );
+}
+
+function updateScrollProgress() {
+  const bar = document.getElementById("scroll-progress");
+  if (!bar) return;
+  const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const pct = clamp01(window.scrollY / max) * 100;
+  bar.style.width = `${pct.toFixed(1)}%`;
 }
 
 function renderManageButtons() {
   const headerBtn = document.getElementById("header-manage-btn");
   if (!headerBtn) return;
   headerBtn.textContent = "Manage";
-  headerBtn.style.borderColor = currentTab === "manage" ? "var(--ink)" : "";
+  headerBtn.classList.toggle("is-active", currentTab === "manage");
+  headerBtn.style.borderColor = currentTab === "manage" ? "var(--gold)" : "";
 }
 
 function navigateToTab(nextTab) {
@@ -734,7 +877,8 @@ function navigateToTab(nextTab) {
   const newIdx = TAB_ORDER.indexOf(nextTab);
   pendingTransitionDir = newIdx >= oldIdx ? "right" : "left";
   currentTab = nextTab;
-  document.getElementById("mobile-nav").classList.remove("is-open");
+  document.getElementById("mobile-nav")?.classList.remove("is-open");
+  sweepClockHand();
   renderAll();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -859,6 +1003,187 @@ function startLiveCountdown() {
   countdownIntervalId = setInterval(updateLiveCountdownEl, 1000);
 }
 
+function buildHeroSilk() {
+  const svg = document.getElementById("home-silk");
+  if (!svg) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const waves = [
+    {
+      d: "M0 240 C 320 150, 620 330, 960 220 C 1220 140, 1340 240, 1440 210 L1440 760 L0 760 Z",
+      d2: "M0 265 C 340 310, 640 165, 980 250 C 1210 310, 1340 195, 1440 245 L1440 760 L0 760 Z",
+      opacity: "0.08",
+      dur: "18s",
+    },
+    {
+      d: "M0 360 C 360 280, 720 440, 1080 340 C 1260 290, 1360 360, 1440 335 L1440 760 L0 760 Z",
+      d2: "M0 340 C 360 420, 720 270, 1080 375 C 1260 420, 1360 310, 1440 365 L1440 760 L0 760 Z",
+      opacity: "0.06",
+      dur: "24s",
+    },
+    {
+      d: "M0 490 C 380 420, 760 560, 1140 460 C 1290 420, 1380 480, 1440 455",
+      d2: "M0 470 C 380 540, 760 410, 1140 500 C 1290 540, 1380 435, 1440 485",
+      opacity: "0.18",
+      stroke: true,
+      dur: "20s",
+    },
+  ];
+
+  svg.innerHTML = waves
+    .map((w) =>
+      w.stroke
+        ? `<path d="${w.d}" fill="none" stroke="var(--gold)" stroke-width="1.4" opacity="${w.opacity}">
+            ${reduced ? "" : `<animate attributeName="d" values="${w.d};${w.d2};${w.d}" dur="${w.dur}" repeatCount="indefinite" />`}
+           </path>`
+        : `<path d="${w.d}" fill="var(--gold)" opacity="${w.opacity}">
+            ${reduced ? "" : `<animate attributeName="d" values="${w.d};${w.d2};${w.d}" dur="${w.dur}" repeatCount="indefinite" />`}
+           </path>`
+    )
+    .join("");
+}
+
+function playHeroIntro() {
+  const ticksG = document.getElementById("hero-ticks");
+  if (ticksG && !ticksG.childElementCount) {
+    let ticksHtml = "";
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const r1 = major ? 190 : 194;
+      const r2 = 200;
+      const deg = i * 6;
+      ticksHtml += `<line x1="210" y1="${210 - r1}" x2="210" y2="${210 - r2}" stroke="var(--gold)" stroke-width="${major ? "2" : "1"}" opacity="${major ? "0.65" : "0.28"}" transform="rotate(${deg} 210 210)"/>`;
+    }
+    ticksG.innerHTML = ticksHtml;
+  }
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ringCircle = document.getElementById("hero-ring-c");
+  if (ringCircle) {
+    const r = Number(ringCircle.getAttribute("r") || 188);
+    const circ = 2 * Math.PI * r;
+    ringCircle.style.strokeDasharray = String(circ);
+    if (reduced) {
+      ringCircle.style.strokeDashoffset = "0";
+    } else {
+      ringCircle.style.strokeDashoffset = String(circ);
+      ringCircle.animate(
+        [{ strokeDashoffset: String(circ) }, { strokeDashoffset: "0" }],
+        { duration: 1150, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+      );
+    }
+  }
+
+  const h1 = document.getElementById("hero-title");
+  if (h1) {
+    const words = [
+      { text: "8th", hl: false },
+      { text: "Grade", hl: false },
+      { text: "English", hl: false },
+      { text: "Language", hl: false },
+      { text: "Arts", hl: false },
+      { text: "&amp;", hl: false },
+      { text: "Reading", hl: true },
+    ];
+    h1.innerHTML = words
+      .map((w, idx) => {
+        const inner = w.hl ? `<span class="hl" id="hero-reading-hl">${w.text}</span>` : w.text;
+        return `<span class="w" style="transition-delay:${reduced ? 0 : idx * 55}ms">${inner}</span>`;
+      })
+      .join(" ");
+
+    requestAnimationFrame(() => {
+      h1.querySelectorAll(".w").forEach((el) => el.classList.add("in"));
+      const hlEl = document.getElementById("hero-reading-hl");
+      if (hlEl) {
+        if (reduced) hlEl.classList.add("in");
+        else setTimeout(() => hlEl.classList.add("in"), 420);
+      }
+    });
+  }
+
+  const root = document.getElementById("app-main");
+  if (root) {
+    const rises = root.querySelectorAll(".rise");
+    rises.forEach((el, idx) => {
+      if (reduced) el.classList.add("in");
+      else setTimeout(() => el.classList.add("in"), 90 + idx * 70);
+    });
+  }
+}
+
+function initCardCountUpsAndTilt() {
+  const cards = document.querySelectorAll(".nav-feature-card");
+  if (!cards.length) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const animateNum = (card) => {
+    if (card.dataset.counted === "1") return;
+    card.dataset.counted = "1";
+    const numEl = card.querySelector(".n");
+    const target = Number(card.dataset.n || 1);
+    if (!numEl) return;
+    if (reduced) {
+      numEl.textContent = String(target).padStart(2, "0");
+      return;
+    }
+    let step = 0;
+    const totalSteps = 12;
+    const timer = setInterval(() => {
+      step++;
+      const cur = Math.max(1, Math.round((step / totalSteps) * target));
+      numEl.textContent = String(cur).padStart(2, "0");
+      if (step >= totalSteps) {
+        numEl.textContent = String(target).padStart(2, "0");
+        clearInterval(timer);
+      }
+    }, 35);
+  };
+
+  if ("IntersectionObserver" in window && !reduced) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            animateNum(entry.target);
+            obs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.25 }
+    );
+    cards.forEach((c) => obs.observe(c));
+  } else {
+    cards.forEach(animateNum);
+  }
+
+  if (!reduced) {
+    cards.forEach((card) => {
+      card.addEventListener("pointermove", (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `perspective(800px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg) translateY(-4px)`;
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.transform = "";
+      });
+    });
+  }
+}
+
+function initPointerGlow() {
+  const glowTargets = document.querySelectorAll(
+    ".hcard, .mcard, .ncard, .overview, .notice, .nav-feature-card, .today-strip"
+  );
+  glowTargets.forEach((el) => {
+    el.addEventListener("pointermove", (e) => {
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${(e.clientX - rect.left).toFixed(1)}px`);
+      el.style.setProperty("--my", `${(e.clientY - rect.top).toFixed(1)}px`);
+    });
+  });
+}
+
 function renderHome() {
   const orderedUpcoming = sortChronologically(
     state.assignments.filter((a) => a.status === "upcoming")
@@ -872,28 +1197,28 @@ function renderHome() {
 
   const navCards = [
     {
-      num: "01",
+      num: 1,
       tab: "assignments",
       title: "Assignments",
       desc: "View Nine Weeks pacing, due dates, requirements, and blank copies.",
       cta: "Open assignments →",
     },
     {
-      num: "02",
+      num: 2,
       tab: "news",
       title: "Weekly News",
       desc: "Read The ELAR Weekly gazette, Word of the Week, and class wins.",
       cta: "Read Weekly News →",
     },
     {
-      num: "03",
+      num: 3,
       tab: "calendar",
       title: "Calendar",
       desc: "Track class due dates alongside the NISD 2026–2027 holiday schedule.",
       cta: "View calendar →",
     },
     {
-      num: "04",
+      num: 4,
       tab: "parents",
       title: "Parent Resources",
       desc: "Quick policies, supply list, conference info, and helpful school links.",
@@ -902,82 +1227,99 @@ function renderHome() {
   ];
 
   return `
-    <section class="hero-editorial-grid" aria-label="Classroom introduction">
-      <div class="hero-editorial-copy">
-        <div class="eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>${escapeHtml(state.school)} • ${escapeHtml(state.room)}</span>
+    <section class="hero" aria-label="Classroom introduction">
+      <svg class="silk" id="home-silk" viewBox="0 0 1440 760" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="hero-in">
+        <div class="hero-copy">
+          <div class="hero-kicker eyebrow rise">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>${escapeHtml(state.school)} • ${escapeHtml(state.room)}</span>
+          </div>
+          <h1 id="hero-title" aria-label="8th Grade English Language Arts &amp; Reading">
+            8th Grade English Language Arts &amp; <span class="hl">Reading</span>
+          </h1>
+          <p class="hero-meta lede rise">
+            Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with ${escapeHtml(state.teacher)}.
+          </p>
+          <div class="btns rise">
+            <button type="button" class="btn p" data-tab="assignments">
+              This week's assignments →
+            </button>
+            <button type="button" class="btn s" data-tab="about">
+              Meet Your Teacher
+            </button>
+          </div>
         </div>
-        <h1 class="hero-title">
-          8th Grade <span class="accent">English Language Arts &amp; Reading</span>
-        </h1>
-        <p class="hero-lead">
-          Everything families and students need in one clear spot—what we're reading, what's due next, and how to stay connected with ${escapeHtml(state.teacher)}.
-        </p>
-        <div class="hero-cta-row">
-          <button type="button" class="btn-primary" data-tab="assignments">
-            This week's assignments →
-          </button>
-          <button type="button" class="btn-secondary" data-tab="about">
-            Meet Your Teacher
-          </button>
-        </div>
-      </div>
 
-      <div class="hero-editorial-visual">
-        <div class="hero-portrait-wrap">
-          <div class="handwritten-arrow-note" aria-hidden="true">
+        <div class="hero-visual">
+          <div class="handwritten-arrow-note rise" aria-hidden="true">
             <span>Hi, I'm your teacher!</span>
-            <svg class="handwritten-arrow-svg" viewBox="0 0 42 26" fill="none">
+            <svg viewBox="0 0 42 26" fill="none">
               <path d="M3 6C14 3 25 8 32 20M32 20L24 18M32 20L35 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <div class="polaroid-frame">
-            <div class="polaroid-photo-slot">
+
+          <div class="ringwrap">
+            <svg class="ring" viewBox="0 0 420 420" aria-hidden="true">
+              <circle cx="210" cy="210" r="188" fill="none" stroke="rgba(197,179,88,0.16)" stroke-width="1"/>
+              <g id="hero-ticks"></g>
+              <circle id="hero-ring-c" cx="210" cy="210" r="188" fill="none" stroke="var(--gold)" stroke-width="2.2" stroke-linecap="round" transform="rotate(-90 210 210)"/>
+              <g class="orbit">
+                <circle cx="210" cy="22" r="5" fill="var(--gold2)"/>
+              </g>
+            </svg>
+            <div class="hero-circle-photo" id="homePhotoWrap">
               ${
                 state.homePhoto
                   ? `<img src="${escapeHtml(state.homePhoto)}" alt="${escapeHtml(state.teacher)}" />`
-                  : `<div class="photo-placeholder-icon">MY</div>
-                     <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-                     <div class="photo-placeholder-sub">8th Grade ELAR</div>`
+                  : `<div class="photo-placeholder-inner">
+                       <div class="photo-placeholder-icon">MY</div>
+                       <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+                       <div class="photo-placeholder-sub">8th Grade ELAR</div>
+                     </div>`
               }
             </div>
-            <div class="polaroid-caption">${escapeHtml(state.teacher)} • 8th Grade ELAR</div>
-          </div>
-        </div>
-
-        <div class="hero-compact-cards">
-          <div class="compact-status-card" data-tab="assignments" role="button" tabindex="0">
-            <div class="status-label">Next Up</div>
-            <div class="compact-status-title">
-              ${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}
-            </div>
-            <div class="status-sub">
-              ${
-                nextAssignment
-                  ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for details`
-                  : "No upcoming assignments posted"
-              }
-            </div>
+            <div class="portrait-caption">${escapeHtml(state.teacher)} • 8th Grade ELAR</div>
           </div>
 
-          <div class="compact-status-card is-dark-accent" data-tab="news" role="button" tabindex="0">
-            <div class="status-label">Now Reading</div>
-            <div class="compact-status-title">${escapeHtml(state.nowReading || "No book posted yet")}</div>
-            <div class="status-sub">${escapeHtml(state.nowReadingDetail || "Class novel study")}</div>
+          <div class="hero-cards-stack">
+            <div class="hcard h-next" data-tab="assignments" role="button" tabindex="0">
+              <div class="hcard-kicker">Next Up</div>
+              <div class="hcard-title">
+                ${nextAssignment ? escapeHtml(nextAssignment.title) : "Nothing due yet"}
+              </div>
+              <div class="hcard-sub">
+                ${
+                  nextAssignment
+                    ? `Due ${escapeHtml(formatDueDate(nextAssignment.dueDate))} • Click for details`
+                    : "No upcoming assignments posted"
+                }
+              </div>
+            </div>
+
+            <div class="hcard h-read" data-tab="news" role="button" tabindex="0">
+              <div class="hcard-kicker">Now Reading</div>
+              <div class="hcard-title">${escapeHtml(state.nowReading || "No book posted yet")}</div>
+              <div class="hcard-sub">${escapeHtml(state.nowReadingDetail || "Class novel study")}</div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="today-ela-strip" aria-label="Today in ELA">
+    <section class="today-strip" aria-label="Today in ELA">
+      <div class="today-h">
+        <span class="tclock" aria-hidden="true"></span>
+        <span>Today in ELA</span>
+      </div>
+
       <div class="strip-cell">
         <span class="strip-kicker">1 • This Week's Focus</span>
         <p class="strip-body">${escapeHtml(state.weeklyFocus || "No weekly focus posted yet.")}</p>
       </div>
 
       <div class="strip-cell">
-        <span class="strip-kicker">2 • Next Due Countdown</span>
+        <span class="strip-kicker">2 • Next Due Assignment</span>
         <p class="strip-body">
           ${nextAssignment ? escapeHtml(nextAssignment.title) : "All caught up!"}
         </p>
@@ -995,14 +1337,16 @@ function renderHome() {
       </div>
     </section>
 
-    <section aria-label="Welcome and page directory">
-      <div class="welcome-callout-card">
-        <div>
-          <span class="tidbit-tag">Welcome Families</span>
-          <h2 class="welcome-callout-title">Your window to our classroom</h2>
-          <p class="welcome-callout-body">
-            Use the quick guide below—or the top tabs anytime—to check due dates, review weekly dispatches, or reach ${escapeHtml(state.teacher)}.
-          </p>
+    <div class="page-shell" aria-label="Welcome and page directory">
+      <section class="notice">
+        <div style="display:flex;align-items:flex-start;gap:14px;">
+          <span class="i" aria-hidden="true">i</span>
+          <div>
+            <h2>Your window to our classroom</h2>
+            <p>
+              Use the quick guide below—or the top tabs anytime—to check due dates, review weekly dispatches, or reach ${escapeHtml(state.teacher)}.
+            </p>
+          </div>
         </div>
         ${
           state.email
@@ -1011,25 +1355,26 @@ function renderHome() {
               </button>`
             : ""
         }
-      </div>
+      </section>
 
-      <div class="numbered-nav-grid">
+      <div class="home-cards-grid">
         ${navCards
           .map(
             (card) => `
-              <article class="numbered-nav-card" data-tab="${card.tab}" role="button" tabindex="0">
+              <article class="nav-feature-card" data-n="${card.num}" data-tab="${card.tab}" role="button" tabindex="0">
                 <div>
-                  <div class="numbered-index" aria-hidden="true">${card.num}</div>
-                  <h3 class="tidbit-title" style="margin-top: 8px;">${escapeHtml(card.title)}</h3>
-                  <p class="tidbit-body">${escapeHtml(card.desc)}</p>
+                  <div class="n" aria-hidden="true">01</div>
+                  <h3>${escapeHtml(card.title)}</h3>
+                  <p>${escapeHtml(card.desc)}</p>
                 </div>
                 <span class="card-link-btn">${card.cta}</span>
+                <span class="bar" aria-hidden="true"></span>
               </article>
             `
           )
           .join("")}
       </div>
-    </section>
+    </div>
   `;
 }
 
@@ -1045,119 +1390,105 @@ function renderAssignments() {
     DEFAULT_DATA.quarterOverviews[activeQuarter];
 
   return `
-    <div class="page-header">
-      <h1 class="page-title">Assignments</h1>
-      <p class="page-desc">Browse by Nine Weeks and category in chronological order. Expand any card for details or open the blank copy modal.</p>
+    <div class="page-shell">
+      <div class="page-header rise">
+        <h1 class="page-title">Assignments</h1>
+        <p class="page-desc">Browse by Nine Weeks and category in chronological order. Click any row or press Enter to open details and blank copies.</p>
+      </div>
+
+      <div class="qtabs" role="group" aria-label="Nine Weeks">
+        ${NINE_WEEKS.map(
+          (quarter) => `
+            <button
+              type="button"
+              aria-pressed="${activeQuarter === quarter}"
+              class="qtab ${activeQuarter === quarter ? "is-active" : ""}"
+              data-quarter="${quarter}"
+            >
+              ${quarter}
+            </button>
+          `
+        ).join("")}
+      </div>
+
+      <section class="overview">
+        <b>${escapeHtml(activeQuarter)} · This Nine Weeks</b>
+        <h2>${escapeHtml(overview.title)}</h2>
+        <p>${escapeHtml(overview.summary || "No overview posted for this Nine Weeks yet.")}</p>
+      </section>
+
+      <div class="filter-legend" role="group" aria-label="Filter assignments by type">
+        ${ASSIGNMENT_CATEGORIES.map((category) => {
+          const slug = category.toLowerCase();
+          return `
+            <button
+              type="button"
+              aria-pressed="${assignmentCategory === category}"
+              class="f ${assignmentCategory === category ? "on" : ""}"
+              data-category="${category}"
+            >
+              ${category !== "All" ? `<span class="dot dot-${slug}" aria-hidden="true"></span>` : ""}
+              <span>${category}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      ${
+        filtered.length
+          ? `<div class="atable-wrap">
+              <table class="atable" aria-label="Assignments for ${escapeHtml(activeQuarter)}">
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Assignment</th>
+                    <th scope="col">Points</th>
+                    <th scope="col">Due Date</th>
+                    <th scope="col">Blank Copy / Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered
+                    .map((a, idx) => {
+                      const cat = a.category || "Classwork";
+                      const slug = cat.toLowerCase();
+                      const hasFile = Boolean(a.blankCopyData || a.blankCopyUrl);
+                      return `
+                        <tr
+                          class="r r-${escapeHtml(cat)}"
+                          style="animation-delay:${Math.min(idx, 10) * 45}ms"
+                          tabindex="0"
+                          role="button"
+                          aria-label="Open details for ${escapeHtml(a.title)}"
+                          data-open-assignment-modal="${escapeHtml(a.id)}"
+                        >
+                          <td>
+                            <span class="type-pill type-${slug}">${escapeHtml(cat)}</span>
+                          </td>
+                          <td>
+                            <div class="atable-title">${escapeHtml(a.title)}</div>
+                            ${a.what ? `<div class="atable-sub">${escapeHtml(a.what)}</div>` : ""}
+                          </td>
+                          <td class="pts">${escapeHtml(String(a.points ?? 100))} pts</td>
+                          <td class="atable-due">${escapeHtml(formatDueDate(a.dueDate))}</td>
+                          <td>
+                            <span class="atable-action">
+                              ${hasFile ? "Blank Copy &amp; Details →" : "View Details →"}
+                            </span>
+                          </td>
+                        </tr>
+                      `;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : `<div class="mcard">
+              <h2 class="tidbit-title">No ${assignmentCategory === "All" ? "" : escapeHtml(assignmentCategory) + " "}assignments in ${escapeHtml(activeQuarter)} yet</h2>
+              <p class="tidbit-body">Check another category above or switch to a different Nine Weeks tab.</p>
+            </div>`
+      }
     </div>
-
-    <div class="quarter-tabs" role="group" aria-label="Nine Weeks">
-      ${NINE_WEEKS.map(
-        (quarter) => `
-          <button
-            type="button"
-            aria-pressed="${activeQuarter === quarter}"
-            class="quarter-tab-btn ${activeQuarter === quarter ? "is-active" : ""}"
-            data-quarter="${quarter}"
-          >
-            ${quarter}
-          </button>
-        `
-      ).join("")}
-    </div>
-
-    <section class="quarter-overview-card">
-      <span class="tidbit-tag">${escapeHtml(activeQuarter)} Overview</span>
-      <h2 class="quarter-overview-title">${escapeHtml(overview.title)}</h2>
-      <p class="quarter-overview-desc">${escapeHtml(overview.summary || "No overview posted for this Nine Weeks yet.")}</p>
-    </section>
-
-    <div class="filter-row" role="group" aria-label="Filter assignments by type">
-      ${ASSIGNMENT_CATEGORIES.map((category) => {
-        const dotClass = category === "All" ? "" : `cat-${category.toLowerCase()}`;
-        return `
-          <button
-            type="button"
-            aria-pressed="${assignmentCategory === category}"
-            class="filter-chip ${assignmentCategory === category ? "is-active" : ""}"
-            data-category="${category}"
-          >
-            ${dotClass ? `<span class="cat-dot ${dotClass}" aria-hidden="true"></span>` : ""}
-            <span>${category}</span>
-          </button>
-        `;
-      }).join("")}
-    </div>
-
-    ${
-      filtered.length
-        ? `<div class="assignments-accordion-list">
-            ${filtered
-              .map((a) => {
-                const typeSlug = (a.category || "Classwork").toLowerCase();
-                const isOpen = expandedAssignmentId === a.id;
-                const panelId = `assign-panel-${a.id}`;
-                return `
-                  <article class="assignment-acc-card type-${typeSlug}">
-                    <button
-                      type="button"
-                      class="assignment-acc-trigger"
-                      data-toggle-assignment="${escapeHtml(a.id)}"
-                      aria-expanded="${isOpen}"
-                      aria-controls="${escapeHtml(panelId)}"
-                    >
-                      <span class="type-pill type-${typeSlug}">${escapeHtml(a.category || "Classwork")}</span>
-                      <span class="assignment-acc-title">${escapeHtml(a.title)}</span>
-                      <span class="assignment-acc-due">Due ${escapeHtml(formatDueDate(a.dueDate))} • ${escapeHtml(String(a.points ?? 100))} pts</span>
-                      <span class="row-chevron" aria-hidden="true">${isOpen ? "▲" : "▼"}</span>
-                    </button>
-                    ${
-                      isOpen
-                        ? `<div class="assignment-acc-panel" id="${escapeHtml(panelId)}">
-                            <div class="assignment-detail-block">
-                              <h4>What It Is</h4>
-                              <p>${escapeHtml(a.what || "Details coming soon.")}</p>
-                            </div>
-                            <div class="assignment-detail-block">
-                              <h4>Requirements</h4>
-                              <p>${escapeHtml(a.required || "Follow class directions.")}</p>
-                            </div>
-                            <div class="assignment-detail-block">
-                              <h4>Due Date</h4>
-                              <p>${escapeHtml(formatDueDate(a.dueDate))} (${escapeHtml(String(a.points ?? 100))} pts)</p>
-                            </div>
-                            <div class="assignment-detail-block">
-                              <h4>Example / Tip</h4>
-                              <p>${escapeHtml(a.example || "Check class anchor chart or rubric.")}</p>
-                            </div>
-                            <div class="assignment-acc-actions">
-                              <span class="mini-item-meta">
-                                ${
-                                  a.blankCopyData || a.blankCopyUrl
-                                    ? `Blank copy attached${a.blankCopyName ? `: ${escapeHtml(a.blankCopyName)}` : ""}`
-                                    : "Full breakdown & printable details"
-                                }
-                              </span>
-                              <button
-                                type="button"
-                                class="btn-primary"
-                                data-open-assignment-modal="${escapeHtml(a.id)}"
-                              >
-                                View Details &amp; Blank Copy →
-                              </button>
-                            </div>
-                          </div>`
-                        : ""
-                    }
-                  </article>
-                `;
-              })
-              .join("")}
-          </div>`
-        : `<div class="card-panel">
-            <h2 class="tidbit-title">No ${assignmentCategory === "All" ? "" : escapeHtml(assignmentCategory) + " "}assignments in ${escapeHtml(activeQuarter)} yet</h2>
-            <p class="tidbit-body">Check another category above or switch to a different Nine Weeks tab.</p>
-          </div>`
-    }
   `;
 }
 
@@ -1172,92 +1503,100 @@ function renderAbout() {
   const p = state.teacherProfile || DEFAULT_DATA.teacherProfile;
 
   return `
-    <div class="page-header">
-      <h1 class="page-title">Meet Your Teacher</h1>
-      <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)}${state.room ? ` (${escapeHtml(state.room)})` : ""}</p>
-    </div>
+    <div class="page-shell">
+      <div class="page-header rise">
+        <h1 class="page-title">Meet Your Teacher</h1>
+        <p class="page-desc">${escapeHtml(state.teacher)} • 8th Grade ELAR at ${escapeHtml(state.school)}${state.room ? ` (${escapeHtml(state.room)})` : ""}</p>
+      </div>
 
-    <section class="meet-top-row">
-      <div class="polaroid-frame is-straight">
-        <div class="polaroid-photo-slot" title="Space for your photo">
+      <section class="meet-hero-row">
+        <div class="meet-photo rise">
           ${
             p.photo
               ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(state.teacher)}" />`
-              : `<div class="photo-placeholder-icon">MY</div>
-                 <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
-                 <div class="photo-placeholder-sub">Space for your photo</div>`
+              : `<div class="ph-label">
+                   <div class="photo-placeholder-icon">MY</div>
+                   <div class="photo-placeholder-text">${escapeHtml(state.teacher)}</div>
+                   <div class="photo-placeholder-sub">Room ${escapeHtml(state.room || "214")} • 8th Grade ELAR</div>
+                 </div>`
           }
         </div>
-        <div class="polaroid-caption">${escapeHtml(state.teacher)} • Room ${escapeHtml(state.room || "214")}</div>
-      </div>
 
-      <div class="meet-intro-card">
-        <div class="status-label">Nice to Meet You</div>
-        <h2 class="teacher-about-title">Welcome to 8th Grade ELAR with ${escapeHtml(state.teacher)}</h2>
-        <p class="teacher-about-body">
-          ${escapeHtml(p.aboutMe || "Welcome to our classroom! I'm excited to read, write, and grow together with every student this year.")}
-        </p>
-      </div>
-    </section>
+        <div class="intro-card mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <div class="status-label">Nice to Meet You</div>
+          <h2 class="teacher-about-title">Welcome to 8th Grade ELAR with ${escapeHtml(state.teacher)}</h2>
+          <p class="teacher-about-body">
+            ${escapeHtml(p.aboutMe || "Welcome to our classroom! I'm excited to read, write, and grow together with every student this year.")}
+          </p>
+        </div>
+      </section>
 
-    <section class="meet-two-col-grid">
-      <article class="card-panel">
-        <span class="section-num-badge">01 • About Me</span>
-        <h2 class="tidbit-title">A Little About ${escapeHtml(state.teacher)}</h2>
-        <p class="tidbit-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
-      </article>
+      <section class="meet-grid">
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">01 • About Me</span>
+          <h2 class="tidbit-title">A Little About ${escapeHtml(state.teacher)}</h2>
+          <p class="tidbit-body">${escapeHtml(p.aboutMe || "Bio coming soon.")}</p>
+        </article>
 
-      <article class="card-panel">
-        <span class="section-num-badge">02 • Education</span>
-        <h2 class="tidbit-title">Background &amp; Credentials</h2>
-        ${renderBulletOrEmpty(p.education)}
-      </article>
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">02 • Education</span>
+          <h2 class="tidbit-title">Background &amp; Credentials</h2>
+          ${renderBulletOrEmpty(p.education)}
+        </article>
 
-      <article class="card-panel">
-        <span class="section-num-badge">03 • How I Teach</span>
-        <h2 class="tidbit-title">Teaching Methods</h2>
-        ${renderBulletOrEmpty(p.teachingMethods)}
-      </article>
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">03 • How I Teach</span>
+          <h2 class="tidbit-title">Teaching Methods</h2>
+          ${renderBulletOrEmpty(p.teachingMethods)}
+        </article>
 
-      <article class="card-panel">
-        <span class="section-num-badge">04 • What to Expect</span>
-        <h2 class="tidbit-title">Inside Our Classroom</h2>
-        ${renderBulletOrEmpty(p.whatToExpect)}
-      </article>
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">04 • What to Expect</span>
+          <h2 class="tidbit-title">Inside Our Classroom</h2>
+          ${renderBulletOrEmpty(p.whatToExpect)}
+        </article>
 
-      <article class="card-panel">
-        <span class="section-num-badge">05 • A Few Fun Facts</span>
-        <h2 class="tidbit-title">Beyond the Gradebook</h2>
-        ${renderBulletOrEmpty(p.funFacts)}
-      </article>
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">05 • A Few Fun Facts</span>
+          <h2 class="tidbit-title">Beyond the Gradebook</h2>
+          ${renderBulletOrEmpty(p.funFacts)}
+        </article>
 
-      <article class="card-panel">
-        <span class="section-num-badge">06 • How to Contact Me</span>
-        <h2 class="tidbit-title">Let's Stay Connected</h2>
-        ${
-          p.contactNote
-            ? `<p class="tidbit-body" style="margin-bottom: 12px;">${escapeHtml(p.contactNote)}</p>`
-            : ""
-        }
-        <ul class="mini-list">
-          <li class="mini-list-item">
-            <div>
-              <div class="mini-item-name">Email</div>
-              <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
-            </div>
-            ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
-          </li>
-          <li class="mini-list-item">
-            <span class="mini-item-name">Tutoring</span>
-            <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
-          </li>
-          <li class="mini-list-item">
-            <span class="mini-item-name">Conference Period</span>
-            <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
-          </li>
-        </ul>
-      </article>
-    </section>
+        <article class="mcard rise">
+          <div class="accent-bar" aria-hidden="true"></div>
+          <span class="section-num-badge">06 • How to Contact Me</span>
+          <h2 class="tidbit-title">Let's Stay Connected</h2>
+          ${
+            p.contactNote
+              ? `<p class="tidbit-body" style="margin-bottom: 12px;">${escapeHtml(p.contactNote)}</p>`
+              : ""
+          }
+          <ul class="mini-list">
+            <li class="mini-list-item">
+              <div>
+                <div class="mini-item-name">Email</div>
+                <div class="mini-item-meta">${escapeHtml(state.email || "To be confirmed")}</div>
+              </div>
+              ${state.email ? `<button type="button" class="copy-email-btn" data-copy-email>Copy</button>` : ""}
+            </li>
+            <li class="mini-list-item">
+              <span class="mini-item-name">Tutoring</span>
+              <span class="mini-item-meta">${escapeHtml(state.tutoring || "To be confirmed")}</span>
+            </li>
+            <li class="mini-list-item">
+              <span class="mini-item-name">Conference Period</span>
+              <span class="mini-item-meta">${escapeHtml(state.conference || "To be confirmed")}</span>
+            </li>
+          </ul>
+        </article>
+      </section>
+    </div>
   `;
 }
 
@@ -1275,60 +1614,62 @@ function renderNews() {
   );
 
   return `
-    <header class="gazette-masthead">
-      <div class="gazette-meta-bar">
-        <span>${escapeHtml(state.school)} • 8th Grade ELAR</span>
-        <span>${escapeHtml(state.currentQuarter || activeQuarter)}</span>
-        <span>Edited by ${escapeHtml(state.teacher)}</span>
+    <div class="page-shell">
+      <header class="gazette-masthead rise">
+        <div class="gazette-meta-bar">
+          <span>${escapeHtml(state.school)} • 8th Grade ELAR</span>
+          <span>${escapeHtml(state.currentQuarter || activeQuarter)}</span>
+          <span>Edited by ${escapeHtml(state.teacher)}</span>
+        </div>
+        <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
+        <p class="page-desc" style="margin: 0 auto;">
+          Classroom dispatches, vocabulary spotlights, student wins, and photos from ${escapeHtml(state.room || "our room")}.
+        </p>
+      </header>
+
+      <section class="gazette-highlights-row" aria-label="Word of the Week and Class Wins">
+        <article class="word-callout-card rise">
+          <span class="status-label">Word of the Week</span>
+          <div class="word-callout-term">${escapeHtml(wow?.word || "Resilience")}</div>
+          <p class="teacher-about-body">${escapeHtml(wow?.definition || "")}</p>
+        </article>
+
+        <article class="class-wins-callout rise">
+          <span class="tidbit-tag">Class Wins Reminder</span>
+          <h2 class="tidbit-title">Celebrating Growth</h2>
+          <p class="tidbit-body">${escapeHtml(classWinsText)}</p>
+        </article>
+      </section>
+
+      <div class="two-col-grid">
+        ${chronologicalNews
+          .map(
+            (n) => `
+              <article class="ncard rise">
+                <div class="news-card-top">
+                  <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(formatDueDate(n.date))}</span>
+                </div>
+                ${
+                  n.photo
+                    ? `<div class="news-photo-wrap">
+                        <img src="${escapeHtml(n.photo)}" alt="${escapeHtml(n.photoCaption || n.title)}" />
+                        ${
+                          n.photoCaption
+                            ? `<div class="news-photo-caption">${escapeHtml(n.photoCaption)}</div>`
+                            : ""
+                        }
+                      </div>`
+                    : ""
+                }
+                <div>
+                  <h2 class="tidbit-title">${escapeHtml(n.title)}</h2>
+                  <p class="tidbit-body">${escapeHtml(n.body)}</p>
+                </div>
+              </article>
+            `
+          )
+          .join("")}
       </div>
-      <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
-      <p class="page-desc" style="margin: 0 auto;">
-        Classroom dispatches, vocabulary spotlights, student wins, and photos from ${escapeHtml(state.room || "our room")}.
-      </p>
-    </header>
-
-    <section class="gazette-highlights-row" aria-label="Word of the Week and Class Wins">
-      <article class="word-callout-card">
-        <span class="status-label">Word of the Week</span>
-        <div class="word-callout-term">${escapeHtml(wow?.word || "Resilience")}</div>
-        <p class="teacher-about-body">${escapeHtml(wow?.definition || "")}</p>
-      </article>
-
-      <article class="class-wins-callout">
-        <span class="tidbit-tag">Class Wins Reminder</span>
-        <h2 class="tidbit-title">Celebrating Growth</h2>
-        <p class="tidbit-body">${escapeHtml(classWinsText)}</p>
-      </article>
-    </section>
-
-    <div class="two-col-grid">
-      ${chronologicalNews
-        .map(
-          (n) => `
-            <article class="card-panel news-card">
-              <div class="news-card-top">
-                <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(formatDueDate(n.date))}</span>
-              </div>
-              ${
-                n.photo
-                  ? `<div class="news-photo-wrap">
-                      <img src="${escapeHtml(n.photo)}" alt="${escapeHtml(n.photoCaption || n.title)}" />
-                      ${
-                        n.photoCaption
-                          ? `<div class="news-photo-caption">${escapeHtml(n.photoCaption)}</div>`
-                          : ""
-                      }
-                    </div>`
-                  : ""
-              }
-              <div>
-                <h2 class="tidbit-title">${escapeHtml(n.title)}</h2>
-                <p class="tidbit-body">${escapeHtml(n.body)}</p>
-              </div>
-            </article>
-          `
-        )
-        .join("")}
     </div>
   `;
 }
@@ -1476,185 +1817,174 @@ function renderCalendar() {
   const selectedEvents = eventsByDate[selectedCalendarDate] || [];
 
   return `
-    <div class="page-header">
-      <h1 class="page-title">Calendar</h1>
-      <p class="page-desc">Class assignments and tests merged with the Northside ISD 2026–2027 holiday calendar. Items due within 48 hours glow in gold.</p>
-    </div>
-
-    <div class="calendar-toolbar">
-      <div class="cal-mode-toggle" role="group" aria-label="Calendar view">
-        <button
-          type="button"
-          class="cal-mode-btn ${calendarMode === "month" ? "is-active" : ""}"
-          aria-pressed="${calendarMode === "month"}"
-          data-cal-mode="month"
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          class="cal-mode-btn ${calendarMode === "week" ? "is-active" : ""}"
-          aria-pressed="${calendarMode === "week"}"
-          data-cal-mode="week"
-        >
-          This Week
-        </button>
-        <button
-          type="button"
-          class="cal-mode-btn ${calendarMode === "biweekly" ? "is-active" : ""}"
-          aria-pressed="${calendarMode === "biweekly"}"
-          data-cal-mode="biweekly"
-        >
-          Next 2 Weeks
-        </button>
+    <div class="page-shell">
+      <div class="page-header rise">
+        <h1 class="page-title">Calendar</h1>
+        <p class="page-desc">Class assignments and tests merged with the Northside ISD 2026–2027 holiday calendar. Items due within 48 hours pulse in gold.</p>
       </div>
 
-      <div class="cal-nav-group">
-        <button type="button" class="btn-outline-sm" id="cal-today-btn">Today</button>
-        <button type="button" class="cal-nav-btn" id="cal-prev-btn" aria-label="Previous period">&lt;</button>
-        <h2 class="cal-period-label">${escapeHtml(periodLabel)}</h2>
-        <button type="button" class="cal-nav-btn" id="cal-next-btn" aria-label="Next period">&gt;</button>
+      <div class="cal-toolbar">
+        <div class="cal-toggle" role="group" aria-label="Calendar view">
+          <button
+            type="button"
+            class="cal-tog ${calendarMode === "month" ? "on" : ""}"
+            aria-pressed="${calendarMode === "month"}"
+            data-cal-mode="month"
+          >
+            Month
+          </button>
+          <button
+            type="button"
+            class="cal-tog ${calendarMode === "week" ? "on" : ""}"
+            aria-pressed="${calendarMode === "week"}"
+            data-cal-mode="week"
+          >
+            This Week
+          </button>
+          <button
+            type="button"
+            class="cal-tog ${calendarMode === "biweekly" ? "on" : ""}"
+            aria-pressed="${calendarMode === "biweekly"}"
+            data-cal-mode="biweekly"
+          >
+            Next 2 Weeks
+          </button>
+        </div>
+
+        <div class="cal-monthnav">
+          <button type="button" class="btn-outline-sm" id="cal-today-btn">Today</button>
+          <button type="button" class="cal-mbtn" id="cal-prev-btn" aria-label="Previous period">&lt;</button>
+          <h2>${escapeHtml(periodLabel)}</h2>
+          <button type="button" class="cal-mbtn" id="cal-next-btn" aria-label="Next period">&gt;</button>
+        </div>
       </div>
-    </div>
 
-    <div class="cal-legend">
-      ${CALENDAR_LEGEND.map(
-        (item) => `
-          <span class="cal-legend-item">
-            <span class="cal-swatch kind-${item.kind}" aria-hidden="true"></span>
-            <span>${item.label}</span>
-          </span>
-        `
-      ).join("")}
-    </div>
+      <div class="cal-legend">
+        ${CALENDAR_LEGEND.map(
+          (item) => `
+            <span class="cal-leg">
+              <i class="k-${item.kind}" aria-hidden="true"></i>
+              <span>${item.label}</span>
+            </span>
+          `
+        ).join("")}
+      </div>
 
-    ${
-      calendarMode === "month"
-        ? `<div class="calendar-shell">
-            <div class="calendar-weekdays">
-              ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-                .map((day) => `<div class="calendar-weekday">${day}</div>`)
-                .join("")}
+      ${
+        calendarMode === "month"
+          ? `<div class="cal-wrap rise">
+              <div class="cal-grid">
+                ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                  .map((day) => `<div class="cal-dow">${day}</div>`)
+                  .join("")}
+                ${cells
+                  .map((cell) => {
+                    const dayEvents = eventsByDate[cell.iso] || [];
+                    const isToday = cell.iso === todayIso;
+                    const isSelected = cell.iso === selectedCalendarDate;
+                    const hasNear = dayEvents.some((ev) => isDueWithin48Hours(ev.date, ev.kind));
+                    return `
+                      <button
+                        type="button"
+                        class="cal-day ${cell.isOutside ? "is-out" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""} ${hasNear ? "near" : ""}"
+                        data-cal-date="${cell.iso}"
+                      >
+                        <span class="cal-num">${cell.date.getDate()}</span>
+                        <div class="cal-items">
+                          ${dayEvents
+                            .slice(0, 3)
+                            .map((ev) => `
+                              <div class="cal-pill t-${escapeHtml(ev.kind)}" title="${escapeHtml(ev.title)}">
+                                <span class="cal-dot" aria-hidden="true"></span>
+                                <span class="cal-ptitle">${escapeHtml(ev.title)}</span>
+                              </div>
+                            `)
+                            .join("")}
+                          ${
+                            dayEvents.length > 3
+                              ? `<div class="mini-item-meta">+${dayEvents.length - 3} more</div>`
+                              : ""
+                          }
+                        </div>
+                      </button>
+                    `;
+                  })
+                  .join("")}
+              </div>
             </div>
-            <div class="calendar-grid">
+
+            <section class="mcard cal-day-detail">
+              <div class="section-header-row" style="margin-bottom: 10px;">
+                <h3 class="tidbit-title" style="margin:0;">${escapeHtml(formatDueDate(selectedCalendarDate))}</h3>
+                <span class="section-sub">${selectedEvents.length} item${selectedEvents.length === 1 ? "" : "s"}</span>
+              </div>
+              ${
+                selectedEvents.length
+                  ? `<ul class="mini-list">
+                      ${selectedEvents
+                        .map((ev) => {
+                          const urgent = isDueWithin48Hours(ev.date, ev.kind);
+                          return `
+                            <li class="mini-list-item ${urgent ? "near is-due-soon-48h" : ""}" style="${urgent ? "padding:10px;border-radius:10px;" : ""}">
+                              <div>
+                                <div class="mini-item-name">
+                                  ${escapeHtml(ev.title)}
+                                  ${urgent ? `<span class="due-soon-pill">Due &lt; 48h</span>` : ""}
+                                </div>
+                                <div class="mini-item-meta">${escapeHtml(ev.meta)}</div>
+                                ${ev.note ? `<div class="tidbit-body" style="margin-top:4px;font-size:0.83rem;">${escapeHtml(ev.note)}</div>` : ""}
+                              </div>
+                              ${
+                                ev.source === "assignment"
+                                  ? `<button type="button" class="btn-outline-sm" data-open-assignment-modal="${escapeHtml(ev.id)}">View Details →</button>`
+                                  : `<span class="cal-dot" style="margin-top:6px;"></span>`
+                              }
+                            </li>
+                          `;
+                        })
+                        .join("")}
+                    </ul>`
+                  : `<p class="tidbit-body">Nothing scheduled for this day.</p>`
+              }
+            </section>`
+          : `<div class="timeline rise" aria-label="${calendarMode === "week" ? "This Week Timeline" : "Next Two Weeks Timeline"}">
               ${cells
                 .map((cell) => {
                   const dayEvents = eventsByDate[cell.iso] || [];
                   const isToday = cell.iso === todayIso;
-                  const isSelected = cell.iso === selectedCalendarDate;
+                  const dayName = cell.date.toLocaleDateString("en-US", { weekday: "short" });
+                  const dayLabel = cell.date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
                   return `
-                    <button
-                      type="button"
-                      class="calendar-cell ${cell.isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}"
-                      data-cal-date="${cell.iso}"
-                    >
-                      <span class="cal-day-num">${cell.date.getDate()}</span>
-                      <div class="cal-events-list">
-                        ${dayEvents
-                          .slice(0, 3)
-                          .map((ev) => {
-                            const urgentClass = isDueWithin48Hours(ev.date, ev.kind) ? "is-due-soon-48h" : "";
-                            return `
-                              <div class="cal-event-chip kind-${escapeHtml(ev.kind)} ${urgentClass}" title="${escapeHtml(ev.title)}">
-                                ${escapeHtml(ev.title)}
-                              </div>
-                            `;
-                          })
-                          .join("")}
+                    <article class="tday ${isToday ? "today-d" : ""}">
+                      <h3>${isToday ? `Today · ${dayName}` : dayName} <span>${dayLabel}</span></h3>
+                      <div>
                         ${
-                          dayEvents.length > 3
-                            ? `<div class="mini-item-meta">+${dayEvents.length - 3} more</div>`
-                            : ""
+                          dayEvents.length
+                            ? dayEvents
+                                .map((ev) => {
+                                  const urgent = isDueWithin48Hours(ev.date, ev.kind);
+                                  const interactive = ev.source === "assignment";
+                                  return `
+                                    <div
+                                      class="ev t-${escapeHtml(ev.kind)} ${urgent ? "near" : ""} ${interactive ? "is-clickable" : ""}"
+                                      ${interactive ? `tabindex="0" role="button" data-open-assignment-modal="${escapeHtml(ev.id)}"` : ""}
+                                    >
+                                      ${escapeHtml(ev.title)}${urgent ? ` · Due < 48h` : ""}
+                                      <small>${escapeHtml(ev.meta)}${ev.note ? ` • ${escapeHtml(ev.note)}` : ""}</small>
+                                    </div>
+                                  `;
+                                })
+                                .join("")
+                            : `<small style="color:var(--muted);">No events scheduled</small>`
                         }
                       </div>
-                    </button>
+                    </article>
                   `;
                 })
                 .join("")}
-            </div>
-          </div>
-
-          <section class="card-panel cal-day-detail">
-            <div class="section-header-row" style="margin-bottom: 10px;">
-              <h3 class="tidbit-title" style="margin:0;">${escapeHtml(formatDueDate(selectedCalendarDate))}</h3>
-              <span class="section-sub">${selectedEvents.length} item${selectedEvents.length === 1 ? "" : "s"}</span>
-            </div>
-            ${
-              selectedEvents.length
-                ? `<ul class="mini-list">
-                    ${selectedEvents
-                      .map((ev) => {
-                        const urgent = isDueWithin48Hours(ev.date, ev.kind);
-                        return `
-                          <li class="mini-list-item ${urgent ? "is-due-soon-48h" : ""}" style="${urgent ? "padding:10px;border-radius:10px;" : ""}">
-                            <div>
-                              <div class="mini-item-name">
-                                ${escapeHtml(ev.title)}
-                                ${urgent ? `<span class="due-soon-pill">Due &lt; 48h</span>` : ""}
-                              </div>
-                              <div class="mini-item-meta">${escapeHtml(ev.meta)}</div>
-                              ${ev.note ? `<div class="tidbit-body" style="margin-top:4px;font-size:0.83rem;">${escapeHtml(ev.note)}</div>` : ""}
-                            </div>
-                            ${
-                              ev.source === "assignment"
-                                ? `<button type="button" class="btn-outline-sm" data-open-assignment-modal="${escapeHtml(ev.id)}">View Details →</button>`
-                                : `<span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="margin-top:6px;"></span>`
-                            }
-                          </li>
-                        `;
-                      })
-                      .join("")}
-                  </ul>`
-                : `<p class="tidbit-body">Nothing scheduled for this day.</p>`
-            }
-          </section>`
-        : `<div class="calendar-timeline-list" aria-label="${calendarMode === "week" ? "This Week Timeline" : "Next Two Weeks Timeline"}">
-            ${cells
-              .map((cell) => {
-                const dayEvents = eventsByDate[cell.iso] || [];
-                const isToday = cell.iso === todayIso;
-                const dayName = cell.date.toLocaleDateString("en-US", { weekday: "long" });
-                const dayLabel = cell.date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                return `
-                  <article class="timeline-day-card ${isToday ? "is-today" : ""}">
-                    <div class="timeline-date-col">
-                      <span class="timeline-day-name">${isToday ? `Today • ${dayName}` : dayName}</span>
-                      <span class="timeline-day-label">${dayLabel}</span>
-                    </div>
-                    <div class="timeline-events-col">
-                      ${
-                        dayEvents.length
-                          ? dayEvents
-                              .map((ev) => {
-                                const urgent = isDueWithin48Hours(ev.date, ev.kind);
-                                return `
-                                  <div class="timeline-event-row ${urgent ? "is-due-soon-48h" : ""}">
-                                    <div>
-                                      <div class="mini-item-name">
-                                        <span class="cal-swatch kind-${escapeHtml(ev.kind)}" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span>
-                                        ${escapeHtml(ev.title)}
-                                        ${urgent ? `<span class="due-soon-pill">Due &lt; 48h</span>` : ""}
-                                      </div>
-                                      <div class="mini-item-meta">${escapeHtml(ev.meta)}${ev.note ? ` • ${escapeHtml(ev.note)}` : ""}</div>
-                                    </div>
-                                    ${
-                                      ev.source === "assignment"
-                                        ? `<button type="button" class="btn-outline-sm" data-open-assignment-modal="${escapeHtml(ev.id)}">Details →</button>`
-                                        : ""
-                                    }
-                                  </div>
-                                `;
-                              })
-                              .join("")
-                          : `<span class="mini-item-meta">No events or due dates scheduled.</span>`
-                      }
-                    </div>
-                  </article>
-                `;
-              })
-              .join("")}
-          </div>`
-    }
+            </div>`
+      }
+    </div>
   `;
 }
 
@@ -1678,6 +2008,9 @@ function renderParents() {
   );
   const conferencesText = (pr.conferences || "").trim();
   const wishListItems = Array.isArray(pr.wishList) ? pr.wishList : [];
+  const wishlistUrl = typeof pr.wishlistUrl === "string"
+    ? pr.wishlistUrl.trim()
+    : (DEFAULT_DATA.parentResources.wishlistUrl || "");
 
   const sections = [];
 
@@ -1804,7 +2137,7 @@ function renderParents() {
   }
 
   return `
-    <div class="parent-resources-shell">
+    <div class="page-shell parent-resources-shell">
       <div class="page-header">
         <h1 class="page-title">Parent Resources</h1>
         <p class="page-desc">${escapeHtml(pr.subtitle || "How to reach me, stay up to date, and support your student's learning.")}</p>
@@ -1813,45 +2146,55 @@ function renderParents() {
       <div class="parents-editorial-layout">
         <div class="parents-main-list">
           ${
-            sections.length
-              ? sections
-                  .map(
-                    (sec) => `
-                      <section
-                        id="${sec.id}"
-                        class="parent-section-card ${activeSpotlightSection === sec.id ? "is-spotlighted" : ""}"
-                      >
-                        <div class="parent-section-header">
-                          <span class="parent-section-num" aria-hidden="true">${sec.num}</span>
-                          <div>
-                            <span class="tidbit-tag" style="margin-bottom:2px;">${escapeHtml(sec.tag)}</span>
-                            <h2 class="tidbit-title" style="margin:0;">${escapeHtml(sec.title)}</h2>
+            sections.length || wishListItems.length || wishlistUrl
+              ? `<ul class="rlist">
+                  ${sections
+                    .map(
+                      (sec) => `
+                        <li
+                          id="${sec.id}"
+                          class="parent-section-card ${activeSpotlightSection === sec.id ? "is-spotlighted" : ""}"
+                        >
+                          <div class="parent-section-header">
+                            <span class="parent-section-num" aria-hidden="true">${sec.num}</span>
+                            <div>
+                              <span class="tidbit-tag" style="margin-bottom:2px;">${escapeHtml(sec.tag)}</span>
+                              <h2>${escapeHtml(sec.title)}</h2>
+                            </div>
                           </div>
-                        </div>
-                        ${sec.bodyHtml}
-                      </section>
-                    `
-                  )
-                  .join("")
-              : `<div class="card-panel"><p class="tidbit-body">Parent resources are being updated—check back soon!</p></div>`
-          }
-
-          ${
-            wishListItems.length
-              ? `<section
-                  id="pr-wishlist"
-                  class="parent-section-card wishlist-card ${activeSpotlightSection === "pr-wishlist" ? "is-spotlighted" : ""}"
-                >
-                  <div class="parent-section-header">
-                    <span class="parent-section-num" aria-hidden="true">+</span>
-                    <div>
-                      <span class="tidbit-tag" style="margin-bottom:2px;">Optional Support</span>
-                      <h2 class="tidbit-title" style="margin:0;">Classroom Wish List</h2>
-                    </div>
-                  </div>
-                  ${renderBulletOrEmpty(wishListItems)}
-                </section>`
-              : ""
+                          ${sec.bodyHtml}
+                        </li>
+                      `
+                    )
+                    .join("")}
+                  ${
+                    wishListItems.length || wishlistUrl
+                      ? `<li
+                          id="pr-wishlist"
+                          class="wish parent-section-card ${activeSpotlightSection === "pr-wishlist" ? "is-spotlighted" : ""}"
+                        >
+                          <div class="parent-section-header">
+                            <span class="parent-section-num" aria-hidden="true">+</span>
+                            <div>
+                              <span class="tidbit-tag" style="margin-bottom:2px;">Optional Support</span>
+                              <h2>Classroom Wish List</h2>
+                            </div>
+                          </div>
+                          ${wishListItems.length ? renderBulletOrEmpty(wishListItems) : ""}
+                          ${
+                            wishlistUrl
+                              ? `<div style="margin-top: 14px;">
+                                  <a class="btn p" href="${escapeHtml(wishlistUrl)}" target="_blank" rel="noopener noreferrer">
+                                    Open Amazon Classroom Wishlist ↗
+                                  </a>
+                                </div>`
+                              : ""
+                          }
+                        </li>`
+                      : ""
+                  }
+                </ul>`
+              : `<div class="mcard"><p class="tidbit-body">Parent resources are being updated—check back soon!</p></div>`
           }
         </div>
 
@@ -1910,17 +2253,17 @@ function openAssignmentModal(assignmentId, triggerEl) {
     const isImage = assignment.blankCopyData.startsWith("data:image/");
     const isPdf = assignment.blankCopyData.startsWith("data:application/pdf");
     blankCopyHtml = `
-      <div class="modal-blank-preview">
+      <div class="doc">
         <div class="strip-kicker">Blank Copy</div>
         ${
           isImage
             ? `<img src="${escapeHtml(assignment.blankCopyData)}" alt="Blank copy preview for ${escapeHtml(assignment.title)}" />`
             : isPdf
-              ? `<iframe src="${escapeHtml(assignment.blankCopyData)}" title="Blank copy PDF preview" style="width:100%;height:340px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;"></iframe>`
+              ? `<iframe src="${escapeHtml(assignment.blankCopyData)}" title="Blank copy PDF preview"></iframe>`
               : `<p class="tidbit-body" style="margin-bottom:10px;">File ready: <strong>${escapeHtml(assignment.blankCopyName || "assignment-blank-copy")}</strong></p>`
         }
         <a
-          class="btn-primary"
+          class="doc-btn"
           href="${escapeHtml(assignment.blankCopyData)}"
           download="${escapeHtml(assignment.blankCopyName || "assignment-blank-copy")}"
         >
@@ -1930,11 +2273,11 @@ function openAssignmentModal(assignmentId, triggerEl) {
     `;
   } else if (assignment.blankCopyUrl) {
     blankCopyHtml = `
-      <div class="modal-blank-preview">
+      <div class="doc">
         <div class="strip-kicker">Blank Copy Link</div>
-        <p class="tidbit-body" style="margin-bottom:10px;">Open the teacher's digital handout or Google Doc copy below.</p>
+        <p class="tidbit-body" style="margin-bottom:12px;">Open the digital handout or Google Doc blank copy below.</p>
         <a
-          class="btn-primary"
+          class="doc-btn"
           href="${escapeHtml(assignment.blankCopyUrl)}"
           target="_blank"
           rel="noopener noreferrer"
@@ -1945,35 +2288,38 @@ function openAssignmentModal(assignmentId, triggerEl) {
     `;
   } else {
     blankCopyHtml = `
-      <div class="modal-blank-preview">
+      <div class="doc">
         <div class="strip-kicker">Blank Copy</div>
-        <p class="tidbit-body">No digital file attached yet—pick up a paper copy in ${escapeHtml(state.room || "class")} or check the class platform.</p>
+        <div class="none">No digital file attached yet—pick up a paper copy in ${escapeHtml(state.room || "class")} or check Google Classroom.</div>
       </div>
     `;
   }
 
   bodyEl.innerHTML = `
-    <div class="modal-meta-strip">
-      <span>Quarter: ${escapeHtml(assignment.quarter || "")}</span>
-      <span>•</span>
-      <span>Due: ${escapeHtml(formatDueDate(assignment.dueDate))}</span>
-      <span>•</span>
-      <span>Points: ${escapeHtml(String(assignment.points ?? 100))}</span>
-    </div>
-    <div class="form-grid">
-      <div class="assignment-detail-block">
-        <h4>What It Is</h4>
-        <p>${escapeHtml(assignment.what || "Details coming soon.")}</p>
-      </div>
-      <div class="assignment-detail-block">
-        <h4>Requirements</h4>
-        <p>${escapeHtml(assignment.required || "Follow class instructions.")}</p>
-      </div>
-      <div class="assignment-detail-block">
-        <h4>Example / Tip</h4>
-        <p>${escapeHtml(assignment.example || "Ask Mr. Young if you need clarification.")}</p>
-      </div>
+    <div class="mbody">
       ${blankCopyHtml}
+      <div class="modal-info-col">
+        <div class="facts">
+          <div>
+            <small>Nine Weeks</small>
+            <b>${escapeHtml(assignment.quarter || "")}</b>
+          </div>
+          <div>
+            <small>Due Date</small>
+            <b>${escapeHtml(formatDueDate(assignment.dueDate))}</b>
+          </div>
+          <div>
+            <small>Points</small>
+            <b>${escapeHtml(String(assignment.points ?? 100))} pts</b>
+          </div>
+        </div>
+        <div class="about">
+          <h4>What It's About</h4>
+          <p>${escapeHtml(assignment.what || "Details coming soon.")}</p>
+          <h4 style="margin-top: 14px;">Requirements</h4>
+          <p>${escapeHtml(assignment.required || "Follow class instructions.")}</p>
+        </div>
+      </div>
     </div>
   `;
 
@@ -2013,23 +2359,38 @@ function renderMain() {
 
   const slideDir = pendingTransitionDir;
   pendingTransitionDir = null;
-  const useSlide = slideDir && currentTab !== "parents";
-  const viewClass = useSlide ? `tab-view slide-${slideDir}` : "tab-view";
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const useMotion = Boolean(slideDir && currentTab !== "parents" && !reduced);
+  const viewClass = "tab-view";
   root.innerHTML = `<div class="${viewClass}">${pageMarkup}</div>`;
 
-  if (useSlide) {
-    const popTargets = root.querySelectorAll(
-      ".hero-editorial-grid, .today-ela-strip, .welcome-callout-card, .numbered-nav-card, .meet-top-row, .meet-two-col-grid > .card-panel, .quarter-overview-card, .assignment-acc-card, .gazette-masthead, .gazette-highlights-row > article, .news-card, .calendar-shell, .cal-day-detail, .timeline-day-card, .manage-page-grid > .card-panel, .auth-card-center"
+  const viewEl = root.firstElementChild;
+  if (useMotion && viewEl && typeof viewEl.animate === "function") {
+    const offset = slideDir === "right" ? 28 : -28;
+    viewEl.animate(
+      [
+        { opacity: 0, transform: `translateX(${offset}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
     );
-    popTargets.forEach((el, idx) => {
-      el.style.setProperty("--stagger-index", String(Math.min(idx, 7)));
-      el.classList.add("pop-in");
-    });
   }
 
   if (currentTab === "home") {
+    buildHeroSilk();
+    playHeroIntro();
+    initCardCountUpsAndTilt();
     startLiveCountdown();
+  } else if (currentTab !== "parents") {
+    const rises = root.querySelectorAll(".rise");
+    rises.forEach((el, idx) => {
+      if (reduced) el.classList.add("in");
+      else setTimeout(() => el.classList.add("in"), Math.min(idx, 10) * 55);
+    });
   }
+
+  initPointerGlow();
+  updateScrollProgress();
 
   root.querySelectorAll("[data-tab]").forEach((el) => {
     const activate = () => navigateToTab(el.dataset.tab);
@@ -2069,10 +2430,18 @@ function renderMain() {
     });
   });
 
-  root.querySelectorAll("[data-open-assignment-modal]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      openAssignmentModal(btn.dataset.openAssignmentModal, btn);
+  root.querySelectorAll("[data-open-assignment-modal]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      openAssignmentModal(trigger.dataset.openAssignmentModal, trigger);
     });
+    if (trigger.tagName !== "BUTTON" && trigger.tagName !== "A") {
+      trigger.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openAssignmentModal(trigger.dataset.openAssignmentModal, trigger);
+        }
+      });
+    }
   });
 
   root.querySelectorAll("[data-sticky-id]").forEach((btn) => {
@@ -2797,6 +3166,10 @@ function renderManage() {
             <label for="input-parent-wishlist">Classroom Wish List (one item per line)</label>
             <textarea id="input-parent-wishlist" rows="3">${escapeHtml((pr.wishList || []).join("\n"))}</textarea>
           </div>
+          <div class="field">
+            <label for="input-parent-wishlist-url">Amazon Classroom Wishlist Link (Optional)</label>
+            <input id="input-parent-wishlist-url" type="url" value="${escapeHtml(typeof pr.wishlistUrl === "string" ? pr.wishlistUrl : (DEFAULT_DATA.parentResources.wishlistUrl || ""))}" placeholder="https://www.amazon.com/hz/wishlist/..." />
+          </div>
           <div class="modal-actions">
             <span></span>
             <button type="submit" class="btn-primary">Save Parent Resources</button>
@@ -3334,6 +3707,7 @@ function bindManagePageEvents(root) {
         ifStudentNeedsHelp: parseTextareaLines("input-parent-help"),
         conferences: document.getElementById("input-parent-conferences").value.trim(),
         wishList: parseTextareaLines("input-parent-wishlist"),
+        wishlistUrl: document.getElementById("input-parent-wishlist-url")?.value.trim() || "",
         helpfulLinks: [
           {
             label: "District Calendar",
@@ -3594,13 +3968,16 @@ function renderAll() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const prePaintedTheme = document.documentElement.getAttribute("data-theme");
   const savedTheme =
+    prePaintedTheme ||
     localStorage.getItem(THEME_KEY) ||
-    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  applyTheme(savedTheme);
-  updateViewportBadge();
+    localStorage.getItem("bernal_elar_theme") ||
+    "dark";
+  applyTheme(savedTheme, false);
+  updateScrollProgress();
+  window.addEventListener("scroll", updateScrollProgress, { passive: true });
   window.addEventListener("resize", () => {
-    updateViewportBadge();
     positionDesktopNavIndicator();
     if (!calendarUserSelectedMode) {
       const preferredMode = window.innerWidth <= 768 ? "week" : "month";
@@ -3634,7 +4011,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("theme-toggle-btn").addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme");
-    applyTheme(current === "dark" ? "light" : "dark");
+    applyTheme(current === "dark" ? "light" : "dark", true);
   });
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {

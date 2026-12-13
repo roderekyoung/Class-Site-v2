@@ -1,55 +1,105 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bernal Middle School • 8th Grade ELAR</title>
+    <meta name="color-scheme" content="dark light" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500;1,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=20261213" />
+    <link rel="stylesheet" href="styles.css?v=20261213c" />
     <script>
       (function () {
-        var saved = localStorage.getItem("bernal_elar_theme_v1");
-        if (
-          saved === "dark" ||
-          (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ) {
-          document.documentElement.setAttribute("data-theme", "dark");
+        try {
+          var saved = localStorage.getItem("bernal_elar_theme_v1");
+          var theme =
+            saved === "dark" || saved === "light"
+              ? saved
+              : window.matchMedia &&
+                  window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
         }
       })();
     </script>
   </head>
   <body>
     <a href="#app-main" class="skip-link">Skip to content</a>
+    <div class="clockhand" aria-hidden="true"><i class="line"></i><i class="head"></i></div>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 
-    <header class="site-header">
+    <header class="site-header" id="site-header">
       <div class="container header-inner">
         <a href="#home" class="brand" aria-label="Mr. Young 8th Grade ELAR Home">
-          <span class="brand-badge" aria-hidden="true">MY</span>
-          <span>Mr. Young • 8th ELAR</span>
+          <span class="brand-badge" aria-hidden="true">ELA</span>
+          <span class="brand-text">Bernal · 8th Grade ELAR</span>
         </a>
 
         <nav class="nav-pill" id="desktop-nav" aria-label="Main navigation"></nav>
 
         <div class="header-actions">
           <button
-            type="button"
-            class="btn-outline-sm"
+            class="tt"
             id="theme-toggle-btn"
+            type="button"
             role="switch"
             aria-checked="false"
-            aria-label="Dark mode"
-            title="Switch light/dark theme"
+            aria-label="Switch light and dark theme"
+            title="Switch light / dark"
           >
-            🌙 Dark
+            <span class="tt-bg tt-bg-dark" aria-hidden="true"></span>
+            <span class="tt-bg tt-bg-light" aria-hidden="true"></span>
+            <svg class="tt-ghost tt-ghost-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <line x1="19.40" y1="12.00" x2="21.60" y2="12.00" />
+              <line x1="17.23" y1="17.23" x2="18.79" y2="18.79" />
+              <line x1="12.00" y1="19.40" x2="12.00" y2="21.60" />
+              <line x1="6.77" y1="17.23" x2="5.21" y2="18.79" />
+              <line x1="4.60" y1="12.00" x2="2.40" y2="12.00" />
+              <line x1="6.77" y1="6.77" x2="5.21" y2="5.21" />
+              <line x1="12.00" y1="4.60" x2="12.00" y2="2.40" />
+              <line x1="17.23" y1="6.77" x2="18.79" y2="5.21" />
+            </svg>
+            <svg class="tt-ghost tt-ghost-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
+            </svg>
+            <span class="tt-knob" aria-hidden="true">
+              <span class="tt-spec"></span>
+              <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <defs>
+                  <mask id="ttm" maskUnits="userSpaceOnUse" x="-4" y="-4" width="32" height="32">
+                    <rect x="-4" y="-4" width="32" height="32" fill="#fff" />
+                    <circle id="ttcut" fill="#000" />
+                  </mask>
+                </defs>
+                <g id="ttg">
+                  <circle id="ttdisc" cx="12" cy="12" mask="url(#ttm)" />
+                  <g id="ttrays" stroke-width="1.9" stroke-linecap="round">
+                    <line data-r="0" />
+                    <line data-r="1" />
+                    <line data-r="2" />
+                    <line data-r="3" />
+                    <line data-r="4" />
+                    <line data-r="5" />
+                    <line data-r="6" />
+                    <line data-r="7" />
+                  </g>
+                </g>
+              </svg>
+            </span>
           </button>
+
           <button type="button" class="btn-outline-sm" id="header-manage-btn">
             Manage
           </button>
+
           <button
             type="button"
             class="mobile-menu-toggle"
@@ -66,32 +116,30 @@
     </header>
 
     <main class="main-content">
-      <div class="container" id="app-main" tabindex="-1"></div>
+      <div id="app-main" tabindex="-1"></div>
     </main>
 
     <div
-      class="modal-backdrop"
+      class="modal-bg"
       id="assignment-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="assignment-modal-title"
       hidden
     >
-      <div class="modal-card assignment-detail-modal" id="assignment-modal-card">
-        <div class="modal-header">
+      <div class="modal wide" id="assignment-modal-card">
+        <div class="mh">
           <div>
-            <span class="type-pill" id="assignment-modal-type">Assignment</span>
-            <h2 class="modal-title" id="assignment-modal-title" style="margin-top: 8px;">
-              Assignment Details
-            </h2>
+            <span class="badge" id="assignment-modal-type">Assignment</span>
+            <h2 id="assignment-modal-title" style="margin-top: 10px;">Assignment Details</h2>
           </div>
           <button
             type="button"
-            class="btn-outline-sm"
+            class="x"
             id="assignment-modal-close-btn"
             aria-label="Close assignment details"
           >
-            ✕ Close
+            ×
           </button>
         </div>
         <div id="assignment-modal-body"></div>
@@ -100,7 +148,7 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>Bernal Middle School • Northside ISD • 8th Grade ELAR</span>
+        <span>Bernal Middle School · Northside ISD · 8th Grade ELAR</span>
         <div class="footer-right">
           <span class="viewport-badge" id="viewport-badge">Layout: Standard</span>
         </div>
@@ -110,6 +158,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script defer src="app.js?v=20261213"></script>
+    <script defer src="app.js?v=20261213c"></script>
   </body>
 </html>
