@@ -3297,3 +3297,24 @@ html[data-theme="dark"] .due.soon { color: #fbbf24; }
   width: 40px;
   height: 40px;
 }
+
+.news-badge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.news-new-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f3e49c, var(--gold));
+  color: #16140c;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px rgba(197, 179, 88, 0.45);
+}

@@ -316,7 +316,8 @@ const DEFAULT_DATA = {
   news: [
     {
       id: "n1",
-      date: "This Week",
+      date: "Week of Dec 14",
+      isoDate: "2026-12-14",
       title: "Diving Deeper into Ender's Game",
       body: "Students finished Chapters 1–3 and had awesome Socratic discussions about leadership vs. empathy. This week we move into Battle School (Ch. 4–6).",
       photo: "",
@@ -324,9 +325,10 @@ const DEFAULT_DATA = {
     },
     {
       id: "n2",
-      date: "Class Wins",
-      title: "Independent Reading Streak",
-      body: "88% of students hit their weekly reading target last week! Ask your student what book they're reading next.",
+      date: "Week of Dec 7",
+      isoDate: "2026-12-07",
+      title: "Independent Reading Momentum",
+      body: "88% of students hit their weekly reading target! Ask your student what book they're reading next.",
       photo: "",
       photoCaption: "",
     },
@@ -1488,18 +1490,60 @@ function renderAbout() {
   `;
 }
 
+function getMondayIso(isoOrDate) {
+  let base = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth(), TODAY_DATE.getDate());
+  if (isoOrDate instanceof Date) {
+    base = new Date(isoOrDate.getFullYear(), isoOrDate.getMonth(), isoOrDate.getDate());
+  } else if (typeof isoOrDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) {
+    const parts = isoOrDate.split("-").map(Number);
+    base = new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+  const day = base.getDay();
+  const offset = day === 0 ? 1 : 1 - day;
+  base.setDate(base.getDate() + offset);
+  return toIsoDate(base);
+}
+
+function formatWeekOfLabel(rawDate, isoDate) {
+  if (typeof rawDate === "string" && /^week of\s+/i.test(rawDate.trim())) {
+    return rawDate.trim();
+  }
+  let targetIso = isoDate;
+  if (!targetIso && typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) {
+    targetIso = rawDate.trim();
+  }
+  if (!targetIso && (rawDate === "This Week" || !rawDate)) {
+    targetIso = getMondayIso(TODAY_DATE);
+  } else if (!targetIso && rawDate === "Class Wins") {
+    return "Week of Dec 7";
+  }
+  if (targetIso) {
+    const mondayIso = getMondayIso(targetIso);
+    const [y, m, d] = mondayIso.split("-").map(Number);
+    const monDate = new Date(y, m - 1, d);
+    const formatted = monDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+    return `Week of ${formatted}`;
+  }
+  return `Week of ${formatDueDate(rawDate)}`;
+}
+
+function getSortedNews() {
+  return [...(state.news || [])]
+    .map((n, index) => ({ ...n, _origIdx: index }))
+    .sort((a, b) => {
+      const isoCmp = String(b.isoDate || "").localeCompare(String(a.isoDate || ""));
+      if (isoCmp !== 0) return isoCmp;
+      const createdCmp = Number(b.createdAt || 0) - Number(a.createdAt || 0);
+      if (createdCmp !== 0) return createdCmp;
+      return a._origIdx - b._origIdx;
+    });
+}
+
 function renderNews() {
-  const wow = state.wordOfWeek || DEFAULT_DATA.wordOfWeek;
-  const classWinPost = (state.news || []).find((n) =>
-    (n.date || "").toLowerCase().includes("class wins")
-  );
-  const classWinsText =
-    state.classWins ||
-    (classWinPost ? `${classWinPost.title}: ${classWinPost.body}` : "") ||
-    "Ask your student about what our class celebrated this week!";
-  const chronologicalNews = [...(state.news || [])].sort((a, b) =>
-    String(b.date || "").localeCompare(String(a.date || ""))
-  );
+  const chronologicalNews = getSortedNews();
 
   return `
     <div class="page-shell">
@@ -1511,29 +1555,17 @@ function renderNews() {
         </div>
         <h1 class="gazette-masthead-title">The ELAR Weekly</h1>
         <p class="page-desc" style="margin: 0 auto;">
-          Classroom dispatches, vocabulary spotlights, student wins, and photos from ${escapeHtml(state.room || "our room")}.
+          Weekly classroom dispatches, flyers, and updates from ${escapeHtml(state.room || "our room")}.
         </p>
       </header>
-
-      <section class="gazette-highlights-row" aria-label="Word of the Week and Class Wins">
-        <article class="word-callout-card rise">
-          <span class="status-label">Word of the Week</span>
-          <div class="word-callout-term">${escapeHtml(wow?.word || "Resilience")}</div>
-          <p class="teacher-about-body">${escapeHtml(wow?.definition || "")}</p>
-        </article>
-
-        <article class="class-wins-callout rise">
-          <span class="tidbit-tag">Class Wins Reminder</span>
-          <h2 class="tidbit-title">Celebrating Growth</h2>
-          <p class="tidbit-body">${escapeHtml(classWinsText)}</p>
-        </article>
-      </section>
 
       <div class="two-col-grid">
         ${chronologicalNews
           .map(
             (n, idx) => {
               const newsId = n.id || `news-idx-${idx}`;
+              const weekLabel = formatWeekOfLabel(n.date, n.isoDate);
+              const isNewest = idx === 0;
               return `
               <article
                 class="ncard rise"
@@ -1543,7 +1575,10 @@ function renderNews() {
                 data-open-news-modal="${escapeHtml(newsId)}"
               >
                 <div class="news-card-top">
-                  <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(formatDueDate(n.date))}</span>
+                  <div class="news-badge-group">
+                    <span class="tidbit-tag" style="margin-bottom:0;">${escapeHtml(weekLabel)}</span>
+                    ${isNewest ? `<span class="news-new-pill">NEW</span>` : ""}
+                  </div>
                 </div>
                 ${
                   n.photo
@@ -1566,7 +1601,7 @@ function renderNews() {
             `;
             }
           )
-          .join("")}
+          .join("") || `<div class="mcard"><p class="tidbit-body">No Weekly News posts yet. Check back Monday!</p></div>`}
       </div>
     </div>
   `;
@@ -2234,11 +2269,9 @@ function openAssignmentModal(assignmentId, triggerEl) {
 }
 
 function openNewsModal(newsId, triggerEl) {
-  const sortedNews = [...(state.news || [])].sort((a, b) =>
-    String(b.date || "").localeCompare(String(a.date || ""))
-  );
-  const post =
-    sortedNews.find((n, idx) => (n.id || `news-idx-${idx}`) === newsId) || sortedNews[0];
+  const sortedNews = getSortedNews();
+  const postIdx = sortedNews.findIndex((n, idx) => (n.id || `news-idx-${idx}`) === newsId);
+  const post = postIdx >= 0 ? sortedNews[postIdx] : sortedNews[0];
   const backdrop = document.getElementById("assignment-modal-backdrop");
   const titleEl = document.getElementById("assignment-modal-title");
   const typeEl = document.getElementById("assignment-modal-type");
@@ -2246,10 +2279,12 @@ function openNewsModal(newsId, triggerEl) {
   const closeBtn = document.getElementById("assignment-modal-close-btn");
   if (!post || !backdrop || !titleEl || !typeEl || !bodyEl) return;
 
+  const weekLabel = formatWeekOfLabel(post.date, post.isoDate);
+  const isNewest = postIdx <= 0;
   activeModalTriggerEl = triggerEl || document.activeElement;
   openModalAssignmentId = newsId;
   typeEl.className = "type-pill type-classwork";
-  typeEl.textContent = post.date ? formatDueDate(post.date) : "Weekly News";
+  typeEl.textContent = isNewest ? `${weekLabel} • NEW` : weekLabel;
   titleEl.textContent = post.title;
 
   const mediaCol = post.photo
@@ -2272,8 +2307,8 @@ function openNewsModal(newsId, triggerEl) {
       <div class="modal-info-col">
         <div class="facts">
           <div>
-            <small>Published</small>
-            <b>${escapeHtml(formatDueDate(post.date))}</b>
+            <small>Week</small>
+            <b>${escapeHtml(weekLabel)}</b>
           </div>
           <div>
             <small>Author</small>
@@ -2909,41 +2944,18 @@ function renderManage() {
       </div>
     `;
   } else if (activeManageTab === "news") {
-    const wow = state.wordOfWeek || DEFAULT_DATA.wordOfWeek;
     sectionHtml = `
-      <form class="card-panel form-grid" id="manage-form-gazette" style="margin-bottom: 20px;">
-        <h2 class="tidbit-title" style="margin:0;">Word of the Week &amp; Class Wins Banner</h2>
-        <div class="field-row-2">
-          <div class="field">
-            <label for="input-word-term">Word of the Week</label>
-            <input id="input-word-term" type="text" value="${escapeHtml(wow?.word || "")}" />
-          </div>
-          <div class="field">
-            <label for="input-word-def">Definition</label>
-            <input id="input-word-def" type="text" value="${escapeHtml(wow?.definition || "")}" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="input-class-wins">Class Wins Reminder</label>
-          <textarea id="input-class-wins" rows="2">${escapeHtml(state.classWins || "")}</textarea>
-        </div>
-        <div class="modal-actions">
-          <span></span>
-          <button type="submit" class="btn-primary">Save Gazette Highlights</button>
-        </div>
-      </form>
-
       <form class="manage-page-grid" id="manage-form-news">
         <div class="card-panel form-grid">
           <h2 class="tidbit-title" style="margin:0;">Weekly News Details</h2>
           <div class="field-row-2">
             <div class="field">
               <label for="input-news-title">Headline</label>
-              <input id="input-news-title" type="text" placeholder="e.g., Socratic Seminar Highlights" required />
+              <input id="input-news-title" type="text" placeholder="e.g., Week 15 Class Updates" required />
             </div>
             <div class="field">
-              <label for="input-news-date">Publish Date</label>
-              <input id="input-news-date" type="date" value="${toIsoDate(TODAY_DATE)}" required />
+              <label for="input-news-date">Week Of (select Monday or any day that week)</label>
+              <input id="input-news-date" type="date" value="${getMondayIso(TODAY_DATE)}" required />
             </div>
           </div>
           <div class="field">
@@ -3596,9 +3608,12 @@ function bindManagePageEvents(root) {
       const caption = document.getElementById("input-news-caption").value.trim();
       if (!title || !body) return;
 
+      const mondayIso = getMondayIso(publishDate || toIsoDate(TODAY_DATE));
       state.news.unshift({
         id: "news-" + Date.now(),
-        date: publishDate ? formatDueDate(publishDate) : "This Week",
+        isoDate: mondayIso,
+        createdAt: Date.now(),
+        date: formatWeekOfLabel(mondayIso, mondayIso),
         title,
         body,
         photo: pendingNewsPhotoData || photoUrl || "",
